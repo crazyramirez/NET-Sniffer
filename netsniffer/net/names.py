@@ -299,10 +299,15 @@ MODEL_KEYS = ("model", "md", "am", "rpmd", "ty", "product", "usb_mdl", "mdl", "m
 
 
 class MdnsBrowser:
-    """Passive, long-running DNS-SD listener. Keeps a per-IP cache of names, services and models."""
+    """Passive, long-running DNS-SD listener.
+
+    Records are kept per service instance (not per IP), so when a device moves to another address its
+    names travel with it instead of sticking to the old IP and being attributed to the next holder.
+    """
 
     def __init__(self) -> None:
-        self.cache: dict[str, dict] = {}
+        # (service_type, full name) -> {"ips", "stype", "instance", "host", "txt", "ts"}
+        self.records: dict[tuple[str, str], dict] = {}
         self._azc = None
         self._browser = None
         self._tasks: set[asyncio.Task] = set()
@@ -331,6 +336,7 @@ class MdnsBrowser:
 
     def _on_change(self, zeroconf, service_type: str, name: str, state_change) -> None:
         if state_change.name == "Removed":
+            self.records.pop((service_type, name), None)
             return
         t = asyncio.ensure_future(self._resolve(service_type, name))
         self._tasks.add(t)
@@ -353,29 +359,49 @@ class MdnsBrowser:
                 continue
         instance = name[: -len(service_type) - 1] if name.endswith(service_type) else name
         host = re.sub(r"\.local\.?$", "", info.server or "") or None
-        for ip in info.parsed_addresses(IPVersion.V4Only):
-            if not is_local_ip(ip):
-                continue
-            e = self.cache.setdefault(ip, {"services": [], "names": [], "txt": {}, "host": None, "ts": 0})
-            stype = service_type.replace(".local.", "")
-            if stype not in e["services"]:
-                e["services"].append(stype)
-            if instance and instance not in e["names"]:
-                e["names"].append(instance)
-            if host:
-                e["host"] = host
-            for k in MODEL_KEYS + ("fn", "manufacturer", "usb_mfg", "note"):
-                if props.get(k) and k not in e["txt"]:
-                    e["txt"][k] = props[k][:80]
-            e["ts"] = time.time()
-            if self.on_update:
+        ips = [ip for ip in info.parsed_addresses(IPVersion.V4Only) if is_local_ip(ip)]
+        key = (service_type, name)
+        if not ips:
+            self.records.pop(key, None)
+            return
+        self.records[key] = {
+            "ips": ips, "stype": service_type.replace(".local.", ""), "instance": instance, "host": host,
+            "txt": {k: props[k][:80] for k in MODEL_KEYS + ("fn", "manufacturer", "usb_mfg", "note") if props.get(k)},
+            "ts": time.time(),
+        }
+        if self.on_update:
+            for ip in ips:
                 try:
                     self.on_update(ip)
                 except Exception:  # noqa: BLE001
                     pass
 
+    def forget(self, ip: str, before: float) -> None:
+        """`ip` now belongs to another device: drop what was learned there before `before`."""
+        for key, r in list(self.records.items()):
+            if ip in r["ips"] and r["ts"] < before:
+                r["ips"] = [i for i in r["ips"] if i != ip]
+                if not r["ips"]:
+                    del self.records[key]
+
     def get(self, ip: str) -> dict | None:
-        return self.cache.get(ip)
+        recs = [r for r in self.records.values() if ip in r["ips"]]
+        if not recs:
+            return None
+        # One address is one device: if records of several hosts claim it, trust the most recent host.
+        latest = max((r for r in recs if r["host"]), key=lambda r: r["ts"], default=None)
+        if latest:
+            recs = [r for r in recs if r["host"] in (None, latest["host"])]
+        e: dict = {"services": [], "names": [], "txt": {}, "host": latest["host"] if latest else None,
+                   "ts": max(r["ts"] for r in recs)}
+        for r in recs:
+            if r["stype"] not in e["services"]:
+                e["services"].append(r["stype"])
+            if r["instance"] and r["instance"] not in e["names"]:
+                e["names"].append(r["instance"])
+            for k, v in r["txt"].items():
+                e["txt"].setdefault(k, v)
+        return e
 
 
 def mdns_model(entry: dict | None) -> str | None:

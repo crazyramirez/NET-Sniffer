@@ -74,3 +74,44 @@ def test_quiet_hours():
     assert in_quiet_hours(s, dt.datetime(2024, 1, 1, 23, 30)) and in_quiet_hours(s, dt.datetime(2024, 1, 2, 6, 0))
     assert not in_quiet_hours(s, dt.datetime(2024, 1, 2, 12, 0))
     assert not in_quiet_hours({**s, "notify_quiet": False}, dt.datetime(2024, 1, 1, 23, 30))
+
+
+def _mdns_rec(ip, host, instance, ts, stype="_device-info._tcp", txt=None):
+    return {"ips": [ip], "stype": stype, "instance": instance, "host": host, "txt": txt or {}, "ts": ts}
+
+
+def test_mdns_records_follow_the_device_not_the_ip():
+    from netsniffer.net.names import MdnsBrowser
+    b = MdnsBrowser()
+    b.records[("_device-info._tcp.local.", "mac")] = _mdns_rec("10.0.0.50", "MacBook", "MacBook", 100,
+                                                             txt={"model": "Mac16,12"})
+    assert b.get("10.0.0.50")["host"] == "MacBook"
+    # the Mac re-announces from its new address: the record moves with it
+    b.records[("_device-info._tcp.local.", "mac")] = _mdns_rec("10.0.0.56", "MacBook", "MacBook", 200)
+    assert b.get("10.0.0.50") is None
+    assert b.get("10.0.0.56")["host"] == "MacBook"
+
+
+def test_mdns_forget_and_conflicting_hosts():
+    from netsniffer.net.names import MdnsBrowser
+    b = MdnsBrowser()
+    b.records[("a", "old")] = _mdns_rec("10.0.0.52", "iPhone", "iPhone", 100)
+    b.records[("b", "new")] = _mdns_rec("10.0.0.52", "LegionPC", "LegionPC", 300)
+    # two hosts claim one address: newest wins
+    assert b.get("10.0.0.52")["names"] == ["LegionPC"]
+    b.forget("10.0.0.52", before=200)
+    assert list(b.records) == [("b", "new")]
+
+
+def test_reassigned_ip_drops_cached_discovery():
+    from netsniffer.engine import Engine
+    eng = Engine.__new__(Engine)
+    from netsniffer.net.names import MdnsBrowser
+    eng.mdns = MdnsBrowser()
+    eng.mdns.records[("a", "mac")] = _mdns_rec("10.0.0.50", "MacBook", "MacBook", 100)
+    eng.ssdp = {"10.0.0.50": {"model": "old"}}
+    eng.wsd = {"10.0.0.50": {"types": "x"}}
+    eng.ip_owner = {"10.0.0.50": ("aa:aa:aa:aa:aa:aa", 150)}
+    eng._forget_reassigned({"10.0.0.50": "bb:bb:bb:bb:bb:bb"})
+    assert eng.ssdp == {} and eng.wsd == {} and eng.mdns.get("10.0.0.50") is None
+    assert eng.ip_owner["10.0.0.50"][0] == "bb:bb:bb:bb:bb:bb"

@@ -25,6 +25,10 @@ CLASSIFY_PORTS = [22, 23, 80, 135, 139, 443, 445, 515, 548, 554, 631, 1400, 3389
                   8080, 8554, 9100, 32400, 34567, 37777, 62078]
 LOCAL_SUFFIX = re.compile(r"\.(lan|home|local|localdomain|fritz\.box|home\.arpa|router|domain|station|gateway|"
                           r"totolink|tplinkdeco)\.?$", re.I)
+# Bumped when enrichment data stored before it may be wrong. Rev 2: mDNS/SSDP/WSD used to be cached per IP,
+# so a device could inherit the names/model of whoever held its address before.
+ENRICH_REV = 2
+IP_CACHED_KEYS = ("mdns_name", "mdns_host", "mdns_txt", "ssdp", "wsd")
 
 
 class Engine:
@@ -34,6 +38,7 @@ class Engine:
         self.net: dict = {}
         self.ssdp: dict[str, dict] = {}
         self.wsd: dict[str, dict] = {}
+        self.ip_owner: dict[str, tuple[str, float]] = {}  # ip -> (mac, last time seen at that ip)
         self.lock = asyncio.Lock()
         self.state: dict = {"running": False, "kind": None, "phase": None, "progress": 0, "last": None,
                             "last_full": None, "found": 0, "duration": None}
@@ -42,6 +47,9 @@ class Engine:
     async def start(self) -> None:
         if demo.ENABLED:
             demo.seed(self.db)
+        for d in sorted(self.db.devices(), key=lambda d: d.get("last_seen") or 0):
+            if d.get("ip") and d.get("mac"):
+                self.ip_owner[d["ip"]] = (d["mac"], d.get("last_seen") or 0)
         await self.mdns.start()
         await self.refresh_network(public=False)
 
@@ -103,6 +111,7 @@ class Engine:
                 if self.net.get("ip") and self.net.get("mac"):
                     alive[self.net["ip"]] = self.net["mac"]
                 self.state["found"] = len(alive)  # live count for the scan animation
+                self._forget_reassigned(alive)
                 await self._phase("identify", 50)
                 if side:
                     ssdp, wsd = await asyncio.gather(*side, return_exceptions=True)
@@ -115,7 +124,9 @@ class Engine:
                         self.net.update(upnp_igd=bool(gw.get("igd")), router_model=gw.get("model"),
                                         router_vendor=gw.get("manufacturer"))
                 existing = {d["id"]: d for d in self.db.devices()}
-                enrich_ips = list(alive) if full else [ip for ip, mac in alive.items() if mac not in existing]
+                enrich_ips = list(alive) if full else [
+                    ip for ip, mac in alive.items()
+                    if mac not in existing or (existing[mac].get("extra") or {}).get("rev") != ENRICH_REV]
                 enrich = await self._enrich(enrich_ips, existing, alive, deep) if enrich_ips else {}
                 await self._phase("merge", 92)
                 summary = await self._merge(alive, enrich, existing)
@@ -131,6 +142,19 @@ class Engine:
                 self.state.update(running=False, phase=None, progress=100)
                 await self.hub.broadcast("scan", self.state)
                 await self.hub.broadcast("devices", self.devices())
+
+    def _forget_reassigned(self, alive: dict[str, str]) -> None:
+        """Devices are keyed by MAC, but SSDP/WSD/mDNS answers arrive per IP. When DHCP hands an address
+        to another device, drop what those caches learned about its previous holder so it isn't inherited."""
+        now = time.time()
+        for ip, mac in alive.items():
+            prev = self.ip_owner.get(ip)
+            if prev and prev[0] != mac:
+                log.info("ip %s moved from %s to %s", ip, prev[0], mac)
+                self.ssdp.pop(ip, None)
+                self.wsd.pop(ip, None)
+                self.mdns.forget(ip, before=prev[1])
+            self.ip_owner[ip] = (mac, now)
 
     async def _enrich(self, ips: list[str], existing: dict, alive: dict, deep: bool) -> dict[str, dict]:
         nb, md, rd = await asyncio.gather(names.netbios_names(ips), names.mdns_hostnames(ips),
@@ -195,6 +219,11 @@ class Engine:
                        is_gateway=(ip == gw_ip), is_self=(ip == self.net.get("ip")))
             rec["vendor"] = oui.lookup(mac) or rec.get("vendor")
             e = enrich.get(ip)
+            if e and extra.get("rev") != ENRICH_REV:
+                for k in IP_CACHED_KEYS:
+                    extra.pop(k, None)
+                rec.update(services=[], model=None, hostname=None)
+                extra["rev"] = ENRICH_REV
             if e:
                 mdns = e.get("mdns") or {}
                 ssdp = e.get("ssdp") or {}
