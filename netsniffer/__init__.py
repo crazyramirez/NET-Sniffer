@@ -1,7 +1,7 @@
-"""NET Sniffer ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â local network monitor & security auditor for networks you own."""
+"""NET Sniffer ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â local network monitor & security auditor for networks you own."""
 
 __app_name__ = "NET Sniffer"
 __app_id__ = "NETSniffer"
-__version__ = "1.0.2"
+__version__ = "1.0.3"
 # GitHub repository used by the auto-updater ("owner/name"). Can be overridden with NETSNIFFER_REPO.
 GITHUB_REPO = "crazyramirez/NET-Sniffer"
