@@ -47,7 +47,7 @@ export function toast({ title, text = "", kind = "info", iconName, timeout = 420
 }
 
 // ------------------------------------------------------------------ modal
-export function openModal({ title, desc, body = "", footer = "", wide = false, onMount, dismissible = true, iconName } = {}) {
+export function openModal({ title, desc, body = "", footer = "", wide = false, onMount, onClose, dismissible = true, iconName } = {}) {
   const wrap = document.createElement("div");
   wrap.className = "modal-wrap";
   wrap.innerHTML = html`<div class="scrim"></div><div class="modal ${wide ? "wide" : ""}" role="dialog" aria-modal="true">
@@ -64,6 +64,7 @@ export function openModal({ title, desc, body = "", footer = "", wide = false, o
     modal.classList.remove("show"); scrim.classList.remove("show");
     document.removeEventListener("keydown", onKey);
     setTimeout(() => wrap.remove(), 220);
+    onClose?.();
   };
   const onKey = (e) => { if (e.key === "Escape" && dismissible) close(); };
   document.addEventListener("keydown", onKey);

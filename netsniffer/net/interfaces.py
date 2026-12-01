@@ -62,7 +62,8 @@ def default_gateway(local_ip: str | None) -> str | None:
                 best = (metric, gw)
         return best[1] if best else None
     if IS_MAC:
-        m = re.search(r"gateway:\s*(\S+)", run_cmd(["route", "-n", "get", "default"]))
+        route = "/sbin/route" if Path("/sbin/route").exists() else "route"  # GUI apps may lack /sbin on PATH
+        m = re.search(r"gateway:\s*(\S+)", run_cmd([route, "-n", "get", "default"]))
         return m.group(1) if m and IP_RE.fullmatch(m.group(1)) else None
     try:
         for line in Path("/proc/net/route").read_text().splitlines()[1:]:

@@ -1,7 +1,8 @@
 import { api } from "../api.js";
 import { showError } from "../common.js";
 import { getLang, LANGS, t, fmt } from "../i18n.js";
-import { applyTheme, changeLang, saveSettings } from "../main.js";
+import { applyTheme, changeLang, saveSettings, startScan } from "../main.js";
+import { openPermissions } from "../permissions.js";
 import { S } from "../store.js";
 import { $, confirmDialog, copyText, html, ico, loadingBtn, openModal, toast } from "../ui.js";
 
@@ -23,7 +24,16 @@ function general() {
     ${row(t("settings.language"), t("settings.language_d"), html`<select class="input" data-lang style="width:200px"><option value="auto" ${s.language === "auto" ? "selected" : ""}>${t("settings.lang_auto")} (${LANGS[getLang()]})</option>
       ${Object.entries(LANGS).map(([k, v]) => html`<option value="${k}" ${s.language === k ? "selected" : ""}>${v}</option>`)}</select>`)}
     ${row(t("settings.theme"), t("settings.theme_d"), html`<div class="seg">${[["system", "monitorSys"], ["light", "sun"], ["dark", "moon"]].map(([k, i]) =>
-      html`<button class="${(s.theme || "system") === k ? "on" : ""}" data-theme="${k}">${ico(i)}${t(`settings.theme_${k}`)}</button>`)}</div>`)}`);
+      html`<button class="${(s.theme || "system") === k ? "on" : ""}" data-theme="${k}">${ico(i)}${t(`settings.theme_${k}`)}</button>`)}</div>`)}
+    ${perms()}`);
+}
+
+function perms() {
+  const p = S.perms;
+  if (!p?.applicable) return "";
+  const ok = p.local_network === "granted" && p.notifications === "granted";
+  return row(t("settings.perms"), t("settings.perms_d"), html`<span class="badge ${ok ? "ok" : "warn"}">${ok ? t("perm.granted") : t("perm.pending")}</span>
+    <button class="btn sm" id="perm-open">${ico("shieldCheck")} ${t("settings.perms_btn")}</button>`);
 }
 
 function scanning() {
@@ -192,6 +202,7 @@ function render(el, arg) {
     try {
       if (id === "n-test") { await api("/settings/notify-test", { method: "POST" }); toast({ kind: "ok", title: t("settings.n_test_sent") }); }
       if (id === "r-pass") passwordModal();
+      if (id === "perm-open") { const r = await openPermissions({ onGranted: () => startScan() }); paint(); return r; }
       if (id === "b-test") { const b = e.target.closest("button"); loadingBtn(b, true); try { const r = await api("/blocking/test", { method: "POST" }); toast({ kind: "ok", title: t("block.test_ok"), text: r.info }); } finally { loadingBtn(b, false); } }
       if (id === "u-check") { S.update = await api("/update/check", { method: "POST" }); paint(); }
       if (id === "u-apply") { await api("/update/apply", { method: "POST" }); toast({ kind: "ok", title: t("update.restarting") }); }

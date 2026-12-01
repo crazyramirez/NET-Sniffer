@@ -7,7 +7,9 @@ the ARP request and appears in the neighbor table. No raw sockets, spoofing or a
 from __future__ import annotations
 
 import asyncio
+import errno
 import json
+import os
 import re
 import socket
 
@@ -15,6 +17,10 @@ from ..config import IS_MAC, IS_WINDOWS
 from .utils import IP_RE, MAC_RE, arun_cmd, norm_mac
 
 FRESH_STATES = {"reachable", "delay", "probe", "permanent", "noarp"}
+# GUI apps don't always get /usr/sbin on PATH; prefer the absolute path where it exists.
+ARP = next((p for p in ("/usr/sbin/arp", "/sbin/arp") if os.path.exists(p)), "arp")
+# errno a send to a LAN host fails with when macOS Local Network privacy blocks the app
+_DENIED = {errno.EHOSTUNREACH, errno.EPERM, errno.EACCES}
 
 
 async def neighbor_table() -> dict[str, dict]:
@@ -42,7 +48,7 @@ async def neighbor_table() -> dict[str, dict]:
                     table[ip_m.group()] = {"mac": mac, "state": None}
         return table
     if IS_MAC:
-        out = await arun_cmd(["arp", "-an"])
+        out = await arun_cmd([ARP, "-an"])
         for line in out.splitlines():
             m = re.search(r"\((\d+\.\d+\.\d+\.\d+)\) at ([0-9a-fA-F:]+)", line)
             if m and (mac := norm_mac(m.group(2))):
@@ -77,6 +83,24 @@ async def poke(targets: list[str], batch: int = 96, pause: float = 0.04) -> None
                 except OSError:
                     pass
             await asyncio.sleep(pause)
+    finally:
+        sock.close()
+
+
+def lan_access_denied(gateway: str | None) -> bool:
+    """True when the OS refuses to let this process talk to the LAN (macOS 15+ Local Network privacy).
+
+    The gateway is always present and resolved, so a send to it can only fail if access is blocked.
+    The first attempt is also what makes macOS show its permission prompt.
+    """
+    if not IS_MAC or not gateway:
+        return False
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.sendto(b"\x00", (gateway, 9))
+        return False
+    except OSError as exc:
+        return exc.errno in _DENIED
     finally:
         sock.close()
 

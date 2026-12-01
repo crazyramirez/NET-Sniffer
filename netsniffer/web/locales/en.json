@@ -782,7 +782,10 @@
     "n_quiet": "Quiet hours",
     "n_quiet_d": "No notifications in this time range. Alerts still appear in the app.",
     "n_quiet_from": "From",
-    "n_quiet_to": "to"
+    "n_quiet_to": "to",
+    "perms": "macOS permissions",
+    "perms_d": "Local Network access and notifications.",
+    "perms_btn": "Review"
   },
   "update": {
     "current": "Version {v}",
@@ -836,12 +839,40 @@
     "bad_password": "Wrong password.",
     "bad_url": "Enter a valid http(s) URL.",
     "update_not_ready": "The update isn't ready yet.",
-    "no_network": "No local network connection detected."
+    "no_network": "No local network connection detected.",
+    "local_network_denied": "NET Sniffer can't reach your local network. On macOS open System Settings → Privacy & Security → Local Network, turn on NET Sniffer and scan again."
   },
   "tray": {
     "open": "Open NET Sniffer",
     "scan": "Scan now",
     "notifications": "Notifications",
     "quit": "Quit"
+  },
+  "perm": {
+    "title": "Let NET Sniffer see your network",
+    "subtitle": "macOS protects your local network. Grant these permissions so NET Sniffer can discover every device.",
+    "progress": "{done} of {total} ready",
+    "required": "Required",
+    "recommended": "Recommended",
+    "granted": "Granted",
+    "pending": "Pending",
+    "checking": "Checking…",
+    "ln_t": "Local Network",
+    "ln_d": "Needed to discover your router, phones, cameras and every other device. Without it you'll only see this Mac.",
+    "ln_s1": "Open System Settings",
+    "ln_s2": "Turn on NET Sniffer",
+    "ln_s3": "Come back: it's detected instantly",
+    "ln_prompt": "If macOS asks whether NET Sniffer can find devices on local networks, click “Allow”.",
+    "mock_pane": "Local Network",
+    "open": "Open Settings",
+    "nt_t": "Notifications",
+    "nt_d": "Get alerted instantly about new devices, intruders and internet outages.",
+    "enable": "Turn on",
+    "not_now": "Not now",
+    "private": "Everything is analysed on this Mac. Nothing leaves your network.",
+    "later": "Later",
+    "continue": "Continue",
+    "done_t": "All set!",
+    "done_d": "NET Sniffer can now see your whole network."
   }
 }

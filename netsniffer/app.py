@@ -18,7 +18,7 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Request, WebSocket, W
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import __app_name__, __version__, demo, i18n
+from . import __app_name__, __version__, demo, i18n, permissions
 from .audit import Auditor
 from .auth import COOKIE, RateLimiter, hash_password, new_token, verify_password
 from .blocking import BlockError, BlockManager
@@ -608,6 +608,27 @@ def create_app(ctx: Context) -> FastAPI:
         segno.make(urls[0], error="m").save(buf, kind="svg", scale=6, border=2,
                                              dark="#E9EDF7" if dark else "#0E1525", light=None)
         return Response(buf.getvalue(), media_type="image/svg+xml")
+
+    # ------------------------------------------------------------------ OS permissions (macOS desktop)
+    def on_this_mac(request: Request) -> bool:
+        # only the app's own window may prompt or open System Settings, never a remote browser
+        return permissions.applicable(ctx) and not demo.ENABLED and client_ip(request) in ("127.0.0.1", "::1")
+
+    @app.get("/api/system/permissions", dependencies=A)
+    async def permissions_get(request: Request):
+        if not on_this_mac(request):
+            return {"applicable": False}
+        return {"applicable": True, **await permissions.status(ctx)}
+
+    @app.post("/api/system/permissions/{name}", dependencies=A)
+    async def permissions_act(name: str, request: Request, body: dict = Body(default={})):
+        if not on_this_mac(request) or name not in permissions.NAMES:
+            raise err(404, "generic")
+        if body.get("action") == "open":
+            permissions.open_settings(name)
+        else:
+            await permissions.request(ctx, name)
+        return {"applicable": True, **await permissions.status(ctx)}
 
     @app.post("/api/settings/notify-test", dependencies=A)
     async def notify_test():

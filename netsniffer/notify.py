@@ -53,16 +53,39 @@ class Notifier:
         self._desktop = None
         self.on_click: Callable[[], None] | None = None
 
+    def _client(self):
+        if self._desktop is None:
+            from desktop_notifier import DesktopNotifier, Icon
+            icon = PACKAGE_DIR / "web" / "icon.png"
+            # notification_limit=1: a new notification replaces the previous one (no pile-up)
+            self._desktop = DesktopNotifier(app_name=__app_name__, notification_limit=1,
+                                            app_icon=Icon(path=Path(icon)) if icon.exists() else None)
+        return self._desktop
+
+    async def authorised(self) -> bool | None:
+        """Whether the OS lets us show notifications (None when it can't be determined)."""
+        if not self.desktop_enabled:
+            return None
+        try:
+            return bool(await asyncio.wait_for(self._client().has_authorisation(), 5))
+        except Exception as exc:  # noqa: BLE001
+            log.debug("notification authorisation check failed: %s", exc)
+            return None
+
+    async def request_authorisation(self) -> bool:
+        if not self.desktop_enabled:
+            return False
+        try:
+            return bool(await asyncio.wait_for(self._client().request_authorisation(), 60))
+        except Exception as exc:  # noqa: BLE001
+            log.debug("notification authorisation request failed: %s", exc)
+            return False
+
     async def _send_desktop(self, title: str, body: str, sound: bool = True) -> None:
         if not self.desktop_enabled:
             return
         try:
-            from desktop_notifier import DesktopNotifier, Icon
-            if self._desktop is None:
-                icon = PACKAGE_DIR / "web" / "icon.png"
-                # notification_limit=1: a new notification replaces the previous one (no pile-up)
-                self._desktop = DesktopNotifier(app_name=__app_name__, notification_limit=1,
-                                                app_icon=Icon(path=Path(icon)) if icon.exists() else None)
+            self._client()
             kwargs = {"title": title, "message": body, "sound": None}
             if sound:
                 from desktop_notifier import DEFAULT_SOUND

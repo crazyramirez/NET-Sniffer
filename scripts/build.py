@@ -83,8 +83,31 @@ def build_windows(ver: str) -> list[Path]:
     return [DIST / f"{NAME}-Setup-Windows-x64.exe"]
 
 
+def macos_plist(app: Path, ver: str) -> None:
+    """Declare Local Network use. Without NSLocalNetworkUsageDescription, macOS 15+ silently blocks every
+    packet the app sends to the LAN (ARP wake-up, mDNS, SSDP...) and only this Mac is ever found."""
+    import plistlib
+    src = (ROOT / "netsniffer" / "net" / "names.py").read_text(encoding="utf-8")
+    block = re.search(r"MDNS_TYPES = \[(.*?)\]", src, re.S).group(1)
+    services = sorted({t.removesuffix(".local.") for t in re.findall(r'"([^"]+)"', block)})
+    path = app / "Contents" / "Info.plist"
+    with path.open("rb") as fh:
+        info = plistlib.load(fh)
+    info.update(
+        CFBundleShortVersionString=ver, CFBundleVersion=ver,
+        NSLocalNetworkUsageDescription="NET Sniffer scans your local network to discover the devices connected "
+                                       "to it and check their security.",
+        NSBonjourServices=services,
+    )
+    with path.open("wb") as fh:
+        plistlib.dump(info, fh)
+    # editing Info.plist invalidates the signature; re-sign ad hoc so macOS accepts and tracks the app
+    run(["codesign", "--force", "--deep", "--sign", "-", app])
+
+
 def build_macos(ver: str) -> list[Path]:
     pyinstaller(onefile=False)
+    macos_plist(PYI / f"{NAME}.app", ver)
     stage = BUILD / "dmg"
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)

@@ -782,7 +782,10 @@
     "n_quiet": "免打扰时段",
     "n_quiet_d": "此时段内不发送通知，提醒仍会显示在应用中。",
     "n_quiet_from": "从",
-    "n_quiet_to": "至"
+    "n_quiet_to": "至",
+    "perms": "macOS 权限",
+    "perms_d": "本地网络访问和通知。",
+    "perms_btn": "检查"
   },
   "update": {
     "current": "版本 {v}",
@@ -836,12 +839,40 @@
     "bad_password": "密码错误。",
     "bad_url": "请输入有效的 http(s) 网址。",
     "update_not_ready": "更新尚未就绪。",
-    "no_network": "未检测到本地网络连接。"
+    "no_network": "未检测到本地网络连接。",
+    "local_network_denied": "NET Sniffer 无法访问本地网络。在 macOS 上打开“系统设置”→“隐私与安全性”→“本地网络”，开启 NET Sniffer 后重新扫描。"
   },
   "tray": {
     "open": "打开 NET Sniffer",
     "scan": "立即扫描",
     "notifications": "通知",
     "quit": "退出"
+  },
+  "perm": {
+    "title": "允许 NET Sniffer 查看你的网络",
+    "subtitle": "macOS 会保护你的本地网络。授予以下权限，NET Sniffer 才能发现所有设备。",
+    "progress": "已完成 {done}/{total}",
+    "required": "必需",
+    "recommended": "推荐",
+    "granted": "已授权",
+    "pending": "待授权",
+    "checking": "正在检查…",
+    "ln_t": "本地网络",
+    "ln_d": "用于发现路由器、手机、摄像头及其他所有设备。未授权时只能看到这台 Mac。",
+    "ln_s1": "打开系统设置",
+    "ln_s2": "开启 NET Sniffer",
+    "ln_s3": "回到这里：会立即检测到",
+    "ln_prompt": "如果 macOS 询问是否允许 NET Sniffer 查找本地网络上的设备，请点击“允许”。",
+    "mock_pane": "本地网络",
+    "open": "打开设置",
+    "nt_t": "通知",
+    "nt_d": "第一时间提醒你新设备、入侵者和网络中断。",
+    "enable": "开启",
+    "not_now": "暂不",
+    "private": "所有分析都在这台 Mac 上完成，数据不会离开你的网络。",
+    "later": "稍后",
+    "continue": "继续",
+    "done_t": "一切就绪！",
+    "done_d": "NET Sniffer 现在可以看到你的整个网络了。"
   }
 }

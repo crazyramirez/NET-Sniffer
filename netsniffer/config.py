@@ -78,6 +78,7 @@ DEFAULT_SETTINGS: dict = {
     "auto_update": True,
     "public_ip_lookup": True,
     "onboarded": False,
+    "perm_notify_skip": False,  # macOS: user chose "not now" for notifications in the permissions sheet
 }
 
 # Settings never sent back to clients in clear text.

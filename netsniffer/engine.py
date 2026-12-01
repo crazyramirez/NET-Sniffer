@@ -95,6 +95,9 @@ class Engine:
                 if not targets:
                     raise RuntimeError("no_network")
                 await self._phase("discover", 8)
+                lan_denied = arp.lan_access_denied(self.net.get("gateway"))
+                if lan_denied:
+                    log.warning("local network access denied by the OS (macOS Local Network privacy)")
                 side = []
                 if full:
                     side = [asyncio.create_task(names.ssdp_discover()), asyncio.create_task(names.wsd_discover())]
@@ -133,6 +136,8 @@ class Engine:
                 self.state.update(last=time.time(), found=len(alive), duration=round(time.time() - t0, 1))
                 if full:
                     self.state["last_full"] = time.time()
+                if lan_denied:
+                    await self.hub.broadcast("scan_error", {"error": "local_network_denied"})
                 return summary
             except Exception as exc:  # noqa: BLE001
                 log.exception("scan failed")

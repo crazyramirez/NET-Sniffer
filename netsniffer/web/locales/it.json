@@ -782,7 +782,10 @@
     "n_quiet": "Ore silenziose",
     "n_quiet_d": "Nessuna notifica in questa fascia. Gli avvisi restano nell'app.",
     "n_quiet_from": "Dalle",
-    "n_quiet_to": "alle"
+    "n_quiet_to": "alle",
+    "perms": "Permessi di macOS",
+    "perms_d": "Accesso alla rete locale e notifiche.",
+    "perms_btn": "Controlla"
   },
   "update": {
     "current": "Versione {v}",
@@ -836,12 +839,40 @@
     "bad_password": "Password errata.",
     "bad_url": "Inserisci un URL http(s) valido.",
     "update_not_ready": "L'aggiornamento non è ancora pronto.",
-    "no_network": "Nessuna connessione di rete locale rilevata."
+    "no_network": "Nessuna connessione di rete locale rilevata.",
+    "local_network_denied": "NET Sniffer non può accedere alla rete locale. Su macOS apri Impostazioni di Sistema → Privacy e sicurezza → Rete locale, attiva NET Sniffer e ripeti la scansione."
   },
   "tray": {
     "open": "Apri NET Sniffer",
     "scan": "Scansiona ora",
     "notifications": "Notifiche",
     "quit": "Esci"
+  },
+  "perm": {
+    "title": "Consenti a NET Sniffer di vedere la tua rete",
+    "subtitle": "macOS protegge la tua rete locale. Concedi questi permessi perché NET Sniffer possa scoprire tutti i dispositivi.",
+    "progress": "{done} di {total} pronti",
+    "required": "Necessario",
+    "recommended": "Consigliato",
+    "granted": "Concesso",
+    "pending": "In attesa",
+    "checking": "Verifica…",
+    "ln_t": "Rete locale",
+    "ln_d": "Serve per scoprire router, telefoni, videocamere e tutti gli altri dispositivi. Senza, vedrai solo questo Mac.",
+    "ln_s1": "Apri Impostazioni di Sistema",
+    "ln_s2": "Attiva NET Sniffer",
+    "ln_s3": "Torna qui: lo rileviamo subito",
+    "ln_prompt": "Se macOS chiede se NET Sniffer può trovare dispositivi sulle reti locali, fai clic su «Consenti».",
+    "mock_pane": "Rete locale",
+    "open": "Apri Impostazioni",
+    "nt_t": "Notifiche",
+    "nt_d": "Avvisi immediati su nuovi dispositivi, intrusi e interruzioni di Internet.",
+    "enable": "Attiva",
+    "not_now": "Non ora",
+    "private": "Tutto viene analizzato su questo Mac. Nulla esce dalla tua rete.",
+    "later": "Più tardi",
+    "continue": "Continua",
+    "done_t": "Tutto pronto!",
+    "done_d": "Ora NET Sniffer può vedere tutta la tua rete."
   }
 }

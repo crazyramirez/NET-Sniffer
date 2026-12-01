@@ -4,6 +4,7 @@ import { eventClass, eventText, EVENT_ICON, showError } from "./common.js";
 import { detectLang, fmt, LANGS, setLang, t } from "./i18n.js";
 import { icon } from "./icons.js";
 import { S, emit, upsertDevice } from "./store.js";
+import { checkPermissions, openPermissions } from "./permissions.js";
 import { $, $$, html, ico, openMenu, openModal, toast, loadingBtn, drawerOpen, closeDrawer } from "./ui.js";
 import dashboard from "./views/dashboard.js";
 import devices from "./views/devices.js";
@@ -173,7 +174,11 @@ function onWS(type, data) {
       if (finished) toast({ kind: "ok", iconName: "radar", title: t("scan.done_title"), text: t("scan.done_text", { count: data.found || 0, s: fmt.num(data.duration || 0, 1) }) });
       break;
     }
-    case "scan_error": toast({ kind: "error", title: t("scan.failed"), text: t(`errors.${data.error}`) }); break;
+    case "scan_error":
+      // macOS blocked LAN access: the permissions sheet explains and fixes it better than a toast
+      if (data.error === "local_network_denied" && S.perms?.applicable) openPermissions({ onGranted: () => startScan() });
+      else toast({ kind: "error", title: t("scan.failed"), text: t(`errors.${data.error}`) });
+      break;
     case "devices": S.devices = data; updateSideStatus(); break;
     case "device": upsertDevice(data); break;
     case "network": S.network = data; renderNetPill(); break;
@@ -225,10 +230,17 @@ function onboarding() {
     onMount: (el, close) => {
       const cb = el.querySelector("#onb-ok"), go = el.querySelector("#onb-go");
       cb.onchange = () => (go.disabled = !cb.checked);
-      go.onclick = async () => { await saveSettings({ onboarded: true }).catch(showError); close(); startScan(); };
+      go.onclick = async () => {
+        await saveSettings({ onboarded: true }).catch(showError); close();
+        // on macOS, get Local Network access first: a scan without it only finds this Mac
+        if (isMacDesktop()) await checkPermissions();
+        startScan();
+      };
     },
   });
 }
+
+const isMacDesktop = () => S.app.platform === "macos" && !S.app.headless;
 
 // ------------------------------------------------------------------ boot
 async function boot() {
@@ -257,6 +269,7 @@ async function boot() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("#gsearch")?.focus(); }
   });
   if (!S.settings.onboarded) onboarding();
+  else if (isMacDesktop()) checkPermissions({ onGranted: () => startScan() });
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
 

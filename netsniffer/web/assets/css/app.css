@@ -692,3 +692,79 @@ select.input.is-set { border-color: var(--accent); color: var(--accent); font-we
   .dl-row .hide-s, .dl-head .hide-s { display: none !important; }
   .dl-addr .ip-pill { font-size: 12px; padding: 0 7px; }
 }
+
+/* ---------------------------------------------------------------- macOS permissions sheet */
+.modal.perm-sheet { width: min(640px, 100%); }
+.perm-sheet .modal-b { padding: 0 24px 6px; }
+.perm-sheet .modal-f { align-items: center; border-top: 1px solid var(--border); padding: 14px 24px 16px; margin-top: 10px; }
+.perm-hero { text-align: center; padding: 30px 8px 18px; }
+.perm-hero h2 { margin: 16px 0 6px; font-size: 22px; letter-spacing: -.025em; }
+.perm-hero p { margin: 0 auto; max-width: 440px; font-size: 13.5px; }
+.perm-orb { position: relative; width: 76px; height: 76px; margin: 0 auto; display: grid; place-items: center; }
+.perm-orb > span { position: relative; z-index: 1; width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center;
+  background: var(--accent-grad); color: #fff; box-shadow: 0 14px 34px -12px rgba(79,141,247,.85), inset 0 1px 0 rgba(255,255,255,.35);
+  transition: background .4s var(--ease); }
+.perm-orb > span svg { width: 32px; height: 32px; stroke-width: 2; }
+.perm-orb > i { position: absolute; inset: 6px; border-radius: 24px; border: 1.5px solid var(--accent); opacity: 0; animation: perm-ring 2.6s var(--ease) infinite; }
+.perm-orb > i + i { animation-delay: 1.3s; }
+.perm-hero.ok .perm-orb > span { background: linear-gradient(135deg, #10B981, #22C55E); box-shadow: 0 14px 34px -12px rgba(16,185,129,.85); animation: perm-pop .5s var(--ease); }
+.perm-hero.ok .perm-orb > i { border-color: var(--ok); }
+@keyframes perm-ring { 0% { transform: scale(.85); opacity: .55; } 100% { transform: scale(1.55); opacity: 0; } }
+@keyframes perm-pop { 0% { transform: scale(.8); } 60% { transform: scale(1.08); } 100% { transform: none; } }
+.perm-progress { display: inline-flex; align-items: center; gap: 6px; margin-top: 16px; }
+.perm-progress span { width: 28px; height: 5px; border-radius: 99px; background: var(--border-2); transition: background .35s; }
+.perm-progress span.on { background: var(--ok); }
+.perm-progress em { font-style: normal; font-size: 12px; color: var(--text-3); margin-left: 6px; font-variant-numeric: tabular-nums; }
+
+.perm-list { display: grid; gap: 12px; }
+.perm-card { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; background: var(--panel-2);
+  transition: border-color .3s, background .3s, box-shadow .3s; }
+.perm-card.req:not(.ok) { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); background: var(--panel);
+  box-shadow: 0 0 0 4px var(--accent-soft); }
+.perm-card.ok { border-color: color-mix(in srgb, var(--ok) 35%, var(--border)); background: color-mix(in srgb, var(--ok) 5%, var(--panel)); }
+.perm-card.just { animation: perm-pop .5s var(--ease); }
+.perm-top { display: flex; gap: 13px; align-items: flex-start; }
+.perm-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent); }
+.perm-ico svg { width: 20px; height: 20px; }
+.perm-card.ok .perm-ico { background: var(--ok-soft); color: var(--ok); }
+.perm-txt { flex: 1; min-width: 0; }
+.perm-t { font-weight: 650; font-size: 14.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.perm-d { font-size: 13px; color: var(--text-2); margin-top: 3px; }
+.perm-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-3); white-space: nowrap; padding-top: 2px; }
+.perm-state svg { width: 15px; height: 15px; }
+.perm-state.ok { color: var(--ok); }
+.perm-state.pending { color: color-mix(in srgb, var(--warn) 85%, var(--text)); }
+.perm-state.pending i { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 0 var(--warn); animation: perm-blink 1.6s infinite; }
+@keyframes perm-blink { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--warn) 60%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
+
+.perm-guide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin: 14px 0 0 53px; align-items: center; }
+.perm-mock { border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); overflow: hidden; font-size: 12.5px; box-shadow: var(--shadow-sm); }
+.perm-mock-h { display: flex; align-items: center; gap: 6px; padding: 7px 11px; font-size: 11px; font-weight: 600; color: var(--text-3);
+  border-bottom: 1px solid var(--border); background: var(--panel-3); }
+.perm-mock-h svg { width: 12px; height: 12px; }
+.perm-mock-row { display: flex; align-items: center; gap: 9px; padding: 10px 11px; }
+.perm-mock-row .brand-logo { width: 22px; height: 22px; border-radius: 6px; box-shadow: none; }
+.perm-mock-row .brand-logo svg { width: 13px; height: 13px; }
+.perm-mock-row b { flex: 1; font-weight: 600; }
+.perm-toggle { position: relative; width: 34px; height: 20px; border-radius: 99px; background: var(--border-2); animation: perm-toggle-bg 3.2s var(--ease) infinite; }
+.perm-toggle span { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.3); animation: perm-toggle-knob 3.2s var(--ease) infinite; }
+@keyframes perm-toggle-bg { 0%, 35% { background: var(--border-2); } 50%, 90% { background: var(--ok); } 100% { background: var(--border-2); } }
+@keyframes perm-toggle-knob { 0%, 35% { transform: none; } 50%, 90% { transform: translateX(14px); } 100% { transform: none; } }
+.perm-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; color: var(--text-2); }
+.perm-steps li { display: flex; align-items: center; gap: 9px; }
+.perm-steps span { width: 20px; height: 20px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 11px; font-weight: 700;
+  background: var(--accent-soft); color: var(--accent); }
+.perm-hint { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0 53px; font-size: 12.5px; color: var(--text-3); }
+.perm-hint svg { width: 15px; height: 15px; margin-top: 2px; }
+.perm-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 0 53px; }
+.perm-actions .spinner { width: 14px; height: 14px; }
+.perm-private { display: inline-flex; align-items: center; gap: 7px; margin-right: auto; font-size: 12px; color: var(--text-3); }
+.perm-private svg { width: 14px; height: 14px; }
+@media (max-width: 560px) {
+  .perm-guide, .perm-hint, .perm-actions { margin-left: 0; }
+  .perm-guide { grid-template-columns: 1fr; }
+  .perm-top { flex-wrap: wrap; }
+  .perm-sheet .modal-f { flex-direction: column-reverse; align-items: stretch; }
+  .perm-private { margin: 0 auto; }
+}

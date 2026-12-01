@@ -782,7 +782,10 @@
     "n_quiet": "Heures silencieuses",
     "n_quiet_d": "Aucune notification pendant cette plage. Les alertes restent visibles dans l'app.",
     "n_quiet_from": "De",
-    "n_quiet_to": "à"
+    "n_quiet_to": "à",
+    "perms": "Autorisations macOS",
+    "perms_d": "Accès au réseau local et notifications.",
+    "perms_btn": "Vérifier"
   },
   "update": {
     "current": "Version {v}",
@@ -836,12 +839,40 @@
     "bad_password": "Mot de passe incorrect.",
     "bad_url": "Saisissez une URL http(s) valide.",
     "update_not_ready": "La mise à jour n'est pas encore prête.",
-    "no_network": "Aucune connexion au réseau local détectée."
+    "no_network": "Aucune connexion au réseau local détectée.",
+    "local_network_denied": "NET Sniffer ne peut pas accéder à votre réseau local. Sur macOS, ouvrez Réglages Système → Confidentialité et sécurité → Réseau local, activez NET Sniffer puis relancez l'analyse."
   },
   "tray": {
     "open": "Ouvrir NET Sniffer",
     "scan": "Analyser maintenant",
     "notifications": "Notifications",
     "quit": "Quitter"
+  },
+  "perm": {
+    "title": "Laissez NET Sniffer voir votre réseau",
+    "subtitle": "macOS protège votre réseau local. Accordez ces autorisations pour que NET Sniffer découvre tous les appareils.",
+    "progress": "{done} sur {total} prêtes",
+    "required": "Requis",
+    "recommended": "Recommandé",
+    "granted": "Accordé",
+    "pending": "En attente",
+    "checking": "Vérification…",
+    "ln_t": "Réseau local",
+    "ln_d": "Nécessaire pour découvrir votre routeur, vos téléphones, caméras et autres appareils. Sans cela, vous ne verrez que ce Mac.",
+    "ln_s1": "Ouvrez Réglages Système",
+    "ln_s2": "Activez NET Sniffer",
+    "ln_s3": "Revenez ici : c'est détecté aussitôt",
+    "ln_prompt": "Si macOS demande si NET Sniffer peut rechercher des appareils sur les réseaux locaux, cliquez sur « Autoriser ».",
+    "mock_pane": "Réseau local",
+    "open": "Ouvrir les Réglages",
+    "nt_t": "Notifications",
+    "nt_d": "Soyez alerté instantanément des nouveaux appareils, intrus et coupures d'Internet.",
+    "enable": "Activer",
+    "not_now": "Pas maintenant",
+    "private": "Tout est analysé sur ce Mac. Rien ne quitte votre réseau.",
+    "later": "Plus tard",
+    "continue": "Continuer",
+    "done_t": "Tout est prêt !",
+    "done_d": "NET Sniffer peut désormais voir tout votre réseau."
   }
 }
