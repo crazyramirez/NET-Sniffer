@@ -873,6 +873,9 @@
     "later": "Più tardi",
     "continue": "Continua",
     "done_t": "Tutto pronto!",
-    "done_d": "Ora NET Sniffer può vedere tutta la tua rete."
+    "done_d": "Ora NET Sniffer può vedere tutta la tua rete.",
+    "nt_prompt": "macOS mostra la richiesta in alto a destra, come una notifica: fai clic su «Consenti» (in «Opzioni» se non lo vedi).",
+    "move_t": "Sposta NET Sniffer in Applicazioni",
+    "move_d": "La stai aprendo dal disco di installazione o da Download: così macOS blocca le notifiche e non ricorda i permessi. Trascinala in Applicazioni e aprila da lì."
   }
 }

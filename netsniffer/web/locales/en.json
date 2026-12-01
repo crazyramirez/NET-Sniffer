@@ -873,6 +873,9 @@
     "later": "Later",
     "continue": "Continue",
     "done_t": "All set!",
-    "done_d": "NET Sniffer can now see your whole network."
+    "done_d": "NET Sniffer can now see your whole network.",
+    "nt_prompt": "macOS shows its request in the top-right corner, like a notification: click “Allow” (under “Options” if you don't see it).",
+    "move_t": "Move NET Sniffer to Applications",
+    "move_d": "You're running it from the installer disk or Downloads, so macOS blocks notifications and doesn't remember permissions. Drag it to Applications and open it from there."
   }
 }

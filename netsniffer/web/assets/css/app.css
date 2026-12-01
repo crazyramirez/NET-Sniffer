@@ -717,6 +717,8 @@ select.input.is-set { border-color: var(--accent); color: var(--accent); font-we
 .perm-progress em { font-style: normal; font-size: 12px; color: var(--text-3); margin-left: 6px; font-variant-numeric: tabular-nums; }
 
 .perm-list { display: grid; gap: 12px; }
+.perm-move { margin-bottom: 12px; }
+.perm-move .b-ico { color: var(--warn); }
 .perm-card { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; background: var(--panel-2);
   transition: border-color .3s, background .3s, box-shadow .3s; }
 .perm-card.req:not(.ok) { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); background: var(--panel);

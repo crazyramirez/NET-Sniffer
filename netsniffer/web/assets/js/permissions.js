@@ -23,7 +23,7 @@ export async function fetchPermissions() {
 }
 
 const granted = (p, k) => p?.[k] === "granted";
-const needsSheet = (p) => p?.applicable && (!granted(p, "local_network")
+const needsSheet = (p) => p?.applicable && (!granted(p, "local_network") || (p.app_location && p.app_location !== "ok")
   || (!granted(p, "notifications") && p.notifications !== "unknown" && S.settings.notify_enabled && !S.settings.perm_notify_skip));
 
 /** At launch: open the sheet only if something is missing. Resolves when it's closed (or not needed). */
@@ -74,6 +74,7 @@ export function openPermissions({ onGranted } = {}) {
           </ol>
         </div>
         <div class="perm-hint">${ico("info")} ${t("perm.ln_prompt")}</div>` : ""}
+      ${!ok && it.key === "notifications" ? html`<div class="perm-hint">${ico("info")} ${t("perm.nt_prompt")}</div>` : ""}
       ${actions ? html`<div class="perm-actions">${actions}</div>` : ""}
     </div>`;
   };
@@ -89,6 +90,8 @@ export function openPermissions({ onGranted } = {}) {
         <div class="perm-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${ITEMS.length}" aria-valuenow="${n}">
           ${ITEMS.map((it) => html`<span class="${granted(p, it.key) ? "on" : ""}"></span>`)}<em>${t("perm.progress", { done: n, total: ITEMS.length })}</em></div>
       </div>
+      ${p.app_location && p.app_location !== "ok" ? html`<div class="banner warn perm-move"><div class="b-ico">${ico("alert")}</div>
+        <div class="b-txt"><div class="b-t">${t("perm.move_t")}</div><div class="b-d">${t("perm.move_d")}</div></div></div>` : ""}
       <div class="perm-list">${ITEMS.map(card)}</div>`;
   };
 

@@ -101,8 +101,15 @@ def macos_plist(app: Path, ver: str) -> None:
     )
     with path.open("wb") as fh:
         plistlib.dump(info, fh)
-    # editing Info.plist invalidates the signature; re-sign ad hoc so macOS accepts and tracks the app
-    run(["codesign", "--force", "--deep", "--sign", "-", app])
+    # Editing Info.plist invalidates the bundle seal; re-sign the bundle ad hoc. No --deep: PyInstaller has
+    # already signed every nested binary, and re-signing them that way can break strict validation, which
+    # macOS's notification center relies on.
+    run(["codesign", "--force", "--sign", "-", app])
+    res = subprocess.run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", str(app)],
+                         capture_output=True, text=True)
+    print(res.stderr.strip() or "codesign: verified", flush=True)
+    if res.returncode:
+        print("::warning::app bundle signature does not pass strict verification", flush=True)
 
 
 def build_macos(ver: str) -> list[Path]:

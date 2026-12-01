@@ -7,24 +7,45 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import subprocess
+import sys
+import time
 from typing import TYPE_CHECKING
 
-from .config import IS_MAC
+from .config import FROZEN, IS_MAC
 from .net import arp
 
 if TYPE_CHECKING:
     from .app import Context
 
+log = logging.getLogger("netsniffer.permissions")
+
+BUNDLE_ID = "app.netsniffer.desktop"
 SETTINGS_URLS = {
     "local_network": "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork",
-    "notifications": "x-apple.systempreferences:com.apple.Notifications-Settings.extension",
+    "notifications": f"x-apple.systempreferences:com.apple.Notifications-Settings.extension?id={BUNDLE_ID}",
 }
 NAMES = tuple(SETTINGS_URLS)
+# A request answered faster than this never showed the macOS prompt (already decided, or refused outright).
+PROMPT_MIN_S = 1.5
 
 
 def applicable(ctx: Context) -> bool:
     return IS_MAC and not ctx.headless
+
+
+def app_location() -> str:
+    """Where the .app runs from. Opened from the DMG or quarantined in Downloads, macOS runs a read-only
+    copy (App Translocation) that can't register for notifications or keep permissions."""
+    if not (IS_MAC and FROZEN):
+        return "ok"
+    path = sys.executable
+    if "/AppTranslocation/" in path:
+        return "translocated"
+    if path.startswith("/Volumes/"):
+        return "dmg"
+    return "ok"
 
 
 async def status(ctx: Context) -> dict:
@@ -35,16 +56,21 @@ async def status(ctx: Context) -> dict:
         lan = "unknown"
     auth = await ctx.notifier.authorised()
     notif = "unknown" if auth is None else "granted" if auth else "denied"
-    return {"local_network": lan, "notifications": notif}
+    return {"local_network": lan, "notifications": notif, "app_location": app_location()}
 
 
 async def request(ctx: Context, name: str) -> None:
-    """Ask macOS for the permission. Shows the system prompt the first time; a no-op once decided."""
+    """Ask macOS for the permission. Shows the system prompt the first time; once the user has decided,
+    macOS won't ask again, so go straight to the app's page in System Settings instead."""
     if name == "local_network":
         # the first LAN packet is what triggers macOS's "find devices on local networks" prompt
         await asyncio.to_thread(arp.lan_access_denied, ctx.engine.net.get("gateway"))
     elif name == "notifications":
-        await ctx.notifier.request_authorisation()
+        t0 = time.monotonic()
+        ok = await ctx.notifier.request_authorisation()
+        log.info("notification authorisation: granted=%s (%.1fs)", ok, time.monotonic() - t0)
+        if not ok and time.monotonic() - t0 < PROMPT_MIN_S:
+            open_settings(name)
 
 
 def open_settings(name: str) -> None:

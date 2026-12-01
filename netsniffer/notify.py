@@ -78,7 +78,7 @@ class Notifier:
         try:
             return bool(await asyncio.wait_for(self._client().request_authorisation(), 60))
         except Exception as exc:  # noqa: BLE001
-            log.debug("notification authorisation request failed: %s", exc)
+            log.warning("notification authorisation request failed: %r", exc)
             return False
 
     async def _send_desktop(self, title: str, body: str, sound: bool = True) -> None:
