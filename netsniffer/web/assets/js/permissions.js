@@ -1,4 +1,4 @@
-// macOS permissions sheet: shown at launch when Local Network / Notifications aren't granted.
+// macOS permissions sheet: shown at launch when Local Network / Notifications / Location aren't granted.
 // Status is re-checked live (polling + window focus), so cards flip to "granted" the moment the
 // user enables the switch in System Settings and comes back.
 import { api } from "./api.js";
@@ -10,12 +10,14 @@ import { html, ico, openModal } from "./ui.js";
 const POLL_MS = 2000;
 let sheet = null; // { el, close, paint } while open
 
-// Local Network is required; notifications are recommended (skippable)
+// Local Network is required; the rest are recommended and can be skipped ("not now" is remembered)
 const ITEMS = [
   { key: "local_network", icon: "radar", required: true },
-  { key: "notifications", icon: "bell", required: false },
+  { key: "notifications", icon: "bell", required: false, skip: "perm_notify_skip", btn: "bell" },
+  { key: "location", icon: "wifi", required: false, skip: "perm_location_skip", btn: "wifi" },
 ];
-const PREFIX = { local_network: "ln", notifications: "nt" };
+const PREFIX = { local_network: "ln", notifications: "nt", location: "loc" };
+const ITEM = Object.fromEntries(ITEMS.map((it) => [it.key, it]));
 
 export async function fetchPermissions() {
   try { S.perms = await api("/system/permissions"); } catch { S.perms = { applicable: false }; }
@@ -23,8 +25,10 @@ export async function fetchPermissions() {
 }
 
 const granted = (p, k) => p?.[k] === "granted";
+const wanted = (p, it) => !granted(p, it.key) && p[it.key] !== "unknown" && !S.settings[it.skip]
+  && (it.key !== "notifications" || S.settings.notify_enabled);
 const needsSheet = (p) => p?.applicable && (!granted(p, "local_network") || (p.app_location && p.app_location !== "ok")
-  || (!granted(p, "notifications") && p.notifications !== "unknown" && S.settings.notify_enabled && !S.settings.perm_notify_skip));
+  || ITEMS.some((it) => !it.required && wanted(p, it)));
 
 /** At launch: open the sheet only if something is missing. Resolves when it's closed (or not needed). */
 export async function checkPermissions(opts) {
@@ -35,22 +39,23 @@ export async function checkPermissions(opts) {
 /** Open the sheet (from launch, Settings or the "fix" action of a scan error). */
 export function openPermissions({ onGranted } = {}) {
   if (sheet) return sheet.done;
-  let resolve, timer, notifAsked = false;
+  let resolve, timer;
+  const asked = new Set(); // permissions already requested from macOS in this sheet
   const done = new Promise((r) => (resolve = r));
   const wasLan = granted(S.perms, "local_network");
 
   const card = (it) => {
     const p = S.perms || {}, st = p[it.key], ok = st === "granted", pre = PREFIX[it.key];
-    const skipped = it.key === "notifications" && S.settings.perm_notify_skip && !ok;
+    const skipped = it.skip && S.settings[it.skip] && !ok;
     let actions = "";
     if (!ok && it.key === "local_network") {
       actions = html`<button class="btn grad" data-open="${it.key}">${ico("external")} ${t("perm.open")}</button>`;
     } else if (!ok) {
       // first ask macOS (system prompt); once it's been decided, only System Settings can change it
-      actions = notifAsked
+      actions = asked.has(it.key)
         ? html`<button class="btn primary" data-open="${it.key}">${ico("external")} ${t("perm.open")}</button>`
-        : html`<button class="btn primary" data-request="${it.key}">${ico("bell")} ${t("perm.enable")}</button>`;
-      if (!skipped) actions = html`${actions}<button class="btn ghost" data-skip>${t("perm.not_now")}</button>`;
+        : html`<button class="btn primary" data-request="${it.key}">${ico(it.btn)} ${t("perm.enable")}</button>`;
+      if (!skipped) actions = html`${actions}<button class="btn ghost" data-skip="${it.key}">${t("perm.not_now")}</button>`;
     }
     return html`<div class="perm-card ${ok ? "ok" : ""} ${it.required ? "req" : ""}" data-perm="${it.key}">
       <div class="perm-top">
@@ -74,7 +79,7 @@ export function openPermissions({ onGranted } = {}) {
           </ol>
         </div>
         <div class="perm-hint">${ico("info")} ${t("perm.ln_prompt")}</div>` : ""}
-      ${!ok && it.key === "notifications" ? html`<div class="perm-hint">${ico("info")} ${t("perm.nt_prompt")}</div>` : ""}
+      ${!ok && !it.required ? html`<div class="perm-hint">${ico("info")} ${t(`perm.${pre}_prompt`)}</div>` : ""}
       ${actions ? html`<div class="perm-actions">${actions}</div>` : ""}
     </div>`;
   };
@@ -125,7 +130,7 @@ export function openPermissions({ onGranted } = {}) {
     btn.insertAdjacentHTML("afterbegin", '<span class="spinner"></span>');
     try {
       S.perms = { applicable: true, ...(await api(`/system/permissions/${name}`, { method: "POST", body: { action } })) };
-      if (name === "notifications" && action === "request") notifAsked = true;
+      if (action === "request") asked.add(name);
     } catch (e) { showError(e); }
     paint();
   };
@@ -146,9 +151,10 @@ export function openPermissions({ onGranted } = {}) {
         const b = e.target.closest("button"); if (!b || !el.contains(b)) return;
         if (b.dataset.open) return act(b.dataset.open, "open", b);
         if (b.dataset.request) return act(b.dataset.request, "request", b);
-        if ("skip" in b.dataset) {
-          S.settings.perm_notify_skip = true; paint();
-          api("/settings", { method: "PUT", body: { perm_notify_skip: true } }).catch(() => {});
+        if (b.dataset.skip) {
+          const key = ITEM[b.dataset.skip].skip;
+          S.settings[key] = true; paint();
+          api("/settings", { method: "PUT", body: { [key]: true } }).catch(() => {});
           return;
         }
         if ("finish" in b.dataset) finish();

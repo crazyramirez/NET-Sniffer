@@ -88,7 +88,8 @@
     "local_ip": "Dieses Gerät",
     "signal": "Signal",
     "wired": "Kabel",
-    "band": "Band"
+    "band": "Band",
+    "wifi": "WLAN-Netzwerk"
   },
   "dash": {
     "security_score": "Sicherheitswert",
@@ -876,6 +877,9 @@
     "done_d": "NET Sniffer sieht jetzt dein ganzes Netzwerk.",
     "nt_prompt": "macOS zeigt die Anfrage oben rechts als Mitteilung an: Klicke auf „Erlauben“ (unter „Optionen“, falls nicht sichtbar).",
     "move_t": "NET Sniffer in „Programme“ verschieben",
-    "move_d": "Du startest die App vom Installationsvolume oder aus „Downloads“. Dann blockiert macOS Mitteilungen und merkt sich keine Berechtigungen. Zieh sie in „Programme“ und starte sie von dort."
+    "move_d": "Du startest die App vom Installationsvolume oder aus „Downloads“. Dann blockiert macOS Mitteilungen und merkt sich keine Berechtigungen. Zieh sie in „Programme“ und starte sie von dort.",
+    "loc_t": "WLAN-Name",
+    "loc_d": "macOS blendet den Namen deines WLANs aus, solange du die Ortungsdienste nicht erlaubst. Sie dienen nur zur Anzeige – dein Standort wird nie gespeichert oder gesendet.",
+    "loc_prompt": "macOS fragt, ob NET Sniffer deinen Standort verwenden darf: Klicke auf „Erlauben“."
   }
 }

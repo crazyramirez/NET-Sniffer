@@ -79,6 +79,7 @@ DEFAULT_SETTINGS: dict = {
     "public_ip_lookup": True,
     "onboarded": False,
     "perm_notify_skip": False,  # macOS: user chose "not now" for notifications in the permissions sheet
+    "perm_location_skip": False,  # macOS: same for Location (only used to read the Wi-Fi name)
 }
 
 # Settings never sent back to clients in clear text.

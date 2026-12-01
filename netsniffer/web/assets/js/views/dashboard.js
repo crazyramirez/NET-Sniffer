@@ -132,7 +132,7 @@ function heroCard() {
         ${wifi.auth ? html`<span class="badge ${/WPA3/.test(wifi.auth) ? "ok" : /WPA2/.test(wifi.auth) ? "info" : "danger"}">${ico("lock")} ${wifi.auth}</span>` : ""}
         ${n.upnp_igd ? html`<span class="badge warn">UPnP</span>` : ""}
       </div>
-      <h2>${wifi.ssid || (n.connection === "ethernet" ? t("network.ethernet") : t("network.your_network"))}</h2>
+      <h2>${wifi.ssid || (n.connection === "ethernet" ? t("network.ethernet") : n.wifi ? t("network.wifi") : t("network.your_network"))}</h2>
       <div class="muted">${n.router_vendor || n.router_model ? `${n.router_vendor || ""} ${n.router_model || ""} · ` : ""}${n.cidr || ""}</div>
       <div class="meta">
         <div><div class="l">${t("network.public_ip")}</div><div class="v mono">${n.public?.ip || "—"}</div></div>

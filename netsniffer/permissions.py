@@ -3,6 +3,7 @@
 - Local Network (required): without it macOS 15+ silently drops every packet the app sends to the LAN, so only
   this Mac is ever discovered.
 - Notifications (recommended): alerts for new devices, intruders and outages.
+- Location (recommended): macOS 14+ hides the Wi-Fi network name from apps without it.
 """
 from __future__ import annotations
 
@@ -25,10 +26,12 @@ BUNDLE_ID = "app.netsniffer.desktop"
 SETTINGS_URLS = {
     "local_network": "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork",
     "notifications": f"x-apple.systempreferences:com.apple.Notifications-Settings.extension?id={BUNDLE_ID}",
+    "location": "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices",
 }
 NAMES = tuple(SETTINGS_URLS)
 # A request answered faster than this never showed the macOS prompt (already decided, or refused outright).
 PROMPT_MIN_S = 1.5
+_wifi_refresh_ts = -1e9
 
 
 def applicable(ctx: Context) -> bool:
@@ -56,7 +59,13 @@ async def status(ctx: Context) -> dict:
         lan = "unknown"
     auth = await ctx.notifier.authorised()
     notif = "unknown" if auth is None else "granted" if auth else "denied"
-    return {"local_network": lan, "notifications": notif, "app_location": app_location()}
+    from . import macos
+    loc = await asyncio.to_thread(macos.location_status)
+    global _wifi_refresh_ts
+    if loc == "granted" and (ctx.engine.net.get("wifi") or {}).get("ssid_hidden")             and time.monotonic() - _wifi_refresh_ts > 30:
+        _wifi_refresh_ts = time.monotonic()
+        asyncio.create_task(ctx.engine.refresh_network(public=False))  # the Wi-Fi name is readable now
+    return {"local_network": lan, "notifications": notif, "location": loc, "app_location": app_location()}
 
 
 async def request(ctx: Context, name: str) -> None:
@@ -71,6 +80,10 @@ async def request(ctx: Context, name: str) -> None:
         log.info("notification authorisation: granted=%s (%.1fs)", ok, time.monotonic() - t0)
         if not ok and time.monotonic() - t0 < PROMPT_MIN_S:
             open_settings(name)
+    elif name == "location":
+        from . import macos
+        await asyncio.to_thread(macos.request_location)
+        await asyncio.sleep(PROMPT_MIN_S)  # macOS answers asynchronously; give its prompt time to appear
 
 
 def open_settings(name: str) -> None:

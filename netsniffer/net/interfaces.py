@@ -192,8 +192,14 @@ def _wifi_mac() -> dict | None:
             sig = str(cur.get("spairport_signal_noise", ""))
             rssi = re.search(r"(-\d+)\s*dBm", sig)
             band = re.search(r"(\d(?:\.\d)?)\s*GHz", chan)
+            ssid = cur.get("_name") or ""
+            if not ssid or "redacted" in ssid:
+                # macOS 14+ hides the name without Location permission; CoreWLAN has it once that's granted
+                from ..macos import wifi_ssid
+                ssid = wifi_ssid()
             return {
-                "ssid": cur.get("_name", ""),
+                "ssid": ssid or None,
+                "ssid_hidden": not ssid,
                 "channel": int(re.match(r"\d+", chan).group()) if re.match(r"\d+", chan) else None,
                 "band": f"{band.group(1)} GHz" if band else None,
                 "auth": _norm_auth(sec.replace("_", " ")),

@@ -88,7 +88,8 @@
     "local_ip": "Este dispositivo",
     "signal": "Señal",
     "wired": "Cableada",
-    "band": "Banda"
+    "band": "Banda",
+    "wifi": "Red Wi-Fi"
   },
   "dash": {
     "security_score": "Puntuación de seguridad",
@@ -876,6 +877,9 @@
     "done_d": "NET Sniffer ya puede ver toda tu red.",
     "nt_prompt": "macOS muestra la solicitud arriba a la derecha, como una notificación: pulsa «Permitir» (dentro de «Opciones» si no lo ves).",
     "move_t": "Mueve NET Sniffer a Aplicaciones",
-    "move_d": "La estás abriendo desde el disco de instalación o Descargas, así que macOS bloquea las notificaciones y no recuerda los permisos. Arrástrala a Aplicaciones y ábrela desde ahí."
+    "move_d": "La estás abriendo desde el disco de instalación o Descargas, así que macOS bloquea las notificaciones y no recuerda los permisos. Arrástrala a Aplicaciones y ábrela desde ahí.",
+    "loc_t": "Nombre de la red Wi-Fi",
+    "loc_d": "macOS oculta el nombre de tu red Wi-Fi si no permites la Localización. Solo se usa para mostrarlo: tu ubicación nunca se guarda ni se envía.",
+    "loc_prompt": "macOS te preguntará si NET Sniffer puede usar tu ubicación: pulsa «Permitir»."
   }
 }

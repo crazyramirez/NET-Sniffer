@@ -58,7 +58,8 @@ def pyinstaller(onefile: bool) -> None:
     if WIN or MAC:
         cmd.append("--windowed")
     if MAC:
-        cmd += ["--osx-bundle-identifier", "app.netsniffer.desktop"]
+        cmd += ["--osx-bundle-identifier", "app.netsniffer.desktop",
+                "--collect-submodules", "rubicon"]  # Cocoa bridge: notifications, Location, CoreWLAN
     cmd.append(ROOT / "packaging" / "launcher.py")
     run(cmd)
 
@@ -98,6 +99,11 @@ def macos_plist(app: Path, ver: str) -> None:
         NSLocalNetworkUsageDescription="NET Sniffer scans your local network to discover the devices connected "
                                        "to it and check their security.",
         NSBonjourServices=services,
+        # macOS 14+ hides the Wi-Fi network name (SSID) from apps without Location permission
+        NSLocationUsageDescription="NET Sniffer uses Location only to read the name of the Wi-Fi network you're "
+                                   "connected to. Your location is never stored or sent anywhere.",
+        NSLocationWhenInUseUsageDescription="NET Sniffer uses Location only to read the name of the Wi-Fi network "
+                                            "you're connected to. Your location is never stored or sent anywhere.",
     )
     with path.open("wb") as fh:
         plistlib.dump(info, fh)

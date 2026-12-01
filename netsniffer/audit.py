@@ -64,15 +64,15 @@ class Auditor:
         auth = (wifi.get("auth") or "").upper()
         if wifi:
             if auth == "OPEN":
-                findings.append({"id": "wifi_open", "severity": "critical", "params": {"ssid": wifi.get("ssid")}})
+                findings.append({"id": "wifi_open", "severity": "critical", "params": {"ssid": wifi.get("ssid") or "Wi-Fi"}})
             elif auth.startswith("WEP"):
-                findings.append({"id": "wifi_wep", "severity": "critical", "params": {"ssid": wifi.get("ssid")}})
+                findings.append({"id": "wifi_wep", "severity": "critical", "params": {"ssid": wifi.get("ssid") or "Wi-Fi"}})
             elif auth.startswith("WPA3"):
                 passed.append("wifi_wpa3")
             elif auth.startswith("WPA2"):
-                findings.append({"id": "wifi_wpa2", "severity": "low", "params": {"ssid": wifi.get("ssid")}})
+                findings.append({"id": "wifi_wpa2", "severity": "low", "params": {"ssid": wifi.get("ssid") or "Wi-Fi"}})
             elif auth.startswith("WPA"):
-                findings.append({"id": "wifi_wpa", "severity": "high", "params": {"ssid": wifi.get("ssid")}})
+                findings.append({"id": "wifi_wpa", "severity": "high", "params": {"ssid": wifi.get("ssid") or "Wi-Fi"}})
             if (wifi.get("cipher") or "").upper() == "TKIP":
                 findings.append({"id": "wifi_tkip", "severity": "high", "params": {}})
         # --- Router

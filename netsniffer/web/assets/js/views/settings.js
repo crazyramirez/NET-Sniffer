@@ -31,7 +31,7 @@ function general() {
 function perms() {
   const p = S.perms;
   if (!p?.applicable) return "";
-  const ok = p.local_network === "granted" && p.notifications === "granted";
+  const ok = ["local_network", "notifications", "location"].every((k) => p[k] === "granted");
   return row(t("settings.perms"), t("settings.perms_d"), html`<span class="badge ${ok ? "ok" : "warn"}">${ok ? t("perm.granted") : t("perm.pending")}</span>
     <button class="btn sm" id="perm-open">${ico("shieldCheck")} ${t("settings.perms_btn")}</button>`);
 }

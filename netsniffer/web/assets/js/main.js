@@ -113,8 +113,10 @@ function updateSideStatus() { const el = $("#side-status"); if (el) el.innerHTML
 function renderNetPill() {
   const n = S.network || {}, el = $("#net-pill");
   if (!el) return;
-  const wifi = n.wifi?.ssid;
-  el.innerHTML = html`${ico(wifi ? "wifi" : "ethernet")}<b style="color:var(--text)">${wifi || t("network.ethernet")}</b><span>·</span><span class="mono">${n.cidr || "—"}</span>`;
+  // macOS hides the SSID without Location permission (ssid null, ssid_hidden true): still a Wi-Fi network
+  const isWifi = !!n.wifi || n.connection === "wifi";
+  const name = n.wifi?.ssid || (isWifi ? t("network.wifi") : t("network.ethernet"));
+  el.innerHTML = html`${ico(isWifi ? "wifi" : "ethernet")}<b style="color:var(--text)">${name}</b><span>·</span><span class="mono">${n.cidr || "—"}</span>`;
 }
 
 function renderScanBtn() {
