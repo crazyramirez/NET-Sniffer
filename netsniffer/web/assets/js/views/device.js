@@ -24,6 +24,7 @@ function overview(d) {
   return html`<div class="kv-grid">
     ${kv(t("device.ip"), html`<span class="mono">${d.ip}</span>`, d.ip)}
     ${kv("MAC", d.mac ? html`<span class="mono">${d.mac}</span>${d.randomized ? html` <span class="badge" title="${t("device.private_mac_hint")}">${t("device.private")}</span>` : ""}` : "", d.mac)}
+    ${d.aliases?.length ? kv(t("device.other_macs"), html`<span class="mono" title="${t("device.other_macs_hint")}">${d.aliases.join(", ")}</span>`) : ""}
     ${kv(t("device.vendor"), d.vendor || (d.randomized ? t("device.private_mac") : ""))}
     ${kv(t("device.model"), d.model || ssdp.model)}
     ${kv(t("device.type"), html`<select class="input" id="d-type" style="height:32px;width:auto">${TYPES.map((x) => html`<option value="${x}" ${d.type === x ? "selected" : ""}>${t(`types.${x}`)}</option>`)}</select>`)}
@@ -208,6 +209,7 @@ async function act(name, btn) {
         openMenu(btn, [
           { label: t("common.copy") + " IP", icon: "copy", action: () => copyText(d.ip).then(() => toast({ kind: "ok", title: t("common.copied") })) },
           d.mac && { label: t("common.copy") + " MAC", icon: "copy", action: () => copyText(d.mac).then(() => toast({ kind: "ok", title: t("common.copied") })) },
+          { label: t("device.merge"), icon: "link", action: () => mergeDialog(d) },
           { sep: true },
           { label: t("device.forget"), icon: "trash", action: forget },
         ].filter(Boolean));
@@ -224,6 +226,52 @@ async function pause(minutes) {
     cur.pause_until = r.until; paint();
     toast({ kind: "ok", title: minutes ? t("parental.paused_ok") : t("parental.resumed_ok") });
   } catch (e) { if (e.key === "block_not_configured") blockGuide(cur); else showError(e); }
+}
+
+// "Same device as…": fold this record into another one (private-MAC rotation, a second network card…)
+async function mergeDialog(d) {
+  let all = S.devices;
+  try { all = await api("/devices?scope=all"); } catch { /* current network only */ }
+  const others = all.filter((x) => x.id !== d.id);
+  // likely matches first: same type/vendor, both private MACs, offline, already trusted
+  const score = (x) => (x.type === d.type ? 2 : 0) + (x.vendor && x.vendor === d.vendor ? 1 : 0)
+    + (x.randomized && d.randomized ? 1 : 0) + (x.online ? 0 : 1) + (x.trusted ? 1 : 0);
+  others.sort((a, b) => score(b) - score(a) || (b.last_seen || 0) - (a.last_seen || 0));
+  let q = "", pick = null;
+  const item = (x) => html`<button class="merge-item ${pick?.id === x.id ? "on" : ""}" data-pick="${x.id}">${deviceAvatar(x)}
+    <span class="mi-txt"><b>${x.display_name}</b><span class="faint mono">${x.ip || "—"} · ${x.mac || ""}</span></span>
+    <span class="faint mi-seen">${x.online ? t("device.online") : fmt.ago(x.last_seen)}</span>${pick?.id === x.id ? ico("checkCircle") : ""}</button>`;
+  const list = () => {
+    const ql = q.trim().toLowerCase();
+    const l = others.filter((x) => !ql || [x.display_name, x.ip, x.mac, x.vendor, x.hostname].join(" ").toLowerCase().includes(ql));
+    return l.length ? html`${l.map(item)}` : html`<div class="faint" style="padding:16px;text-align:center">${t("devices.none_match")}</div>`;
+  };
+  openModal({
+    title: t("device.merge_t", { name: d.display_name }), desc: t("device.merge_d"), iconName: "link",
+    body: html`<input class="input" id="m-q" type="search" placeholder="${t("devices.search")}" autocomplete="off">
+      <div class="merge-list" id="m-list">${list()}</div><div id="m-sum"></div>`,
+    footer: html`<button class="btn" data-close>${t("common.cancel")}</button><button class="btn primary" id="m-ok" disabled>${ico("link")} ${t("device.merge_ok")}</button>`,
+    onMount: (el, close) => {
+      const L = el.querySelector("#m-list"), ok = el.querySelector("#m-ok"), sum = el.querySelector("#m-sum");
+      el.querySelector("#m-q").oninput = (e) => { q = e.target.value; L.innerHTML = list(); };
+      L.onclick = (e) => {
+        const b = e.target.closest("[data-pick]"); if (!b) return;
+        pick = others.find((x) => x.id === b.dataset.pick); L.innerHTML = list(); ok.disabled = false;
+        sum.innerHTML = html`<div class="banner accent" style="margin-top:12px"><div class="b-ico">${ico("info")}</div>
+          <div class="b-txt"><div class="b-d">${t("device.merge_sum", { a: d.display_name, b: pick.display_name })}</div></div></div>`;
+      };
+      ok.onclick = async () => {
+        loadingBtn(ok, true);
+        try {
+          const r = await api(`/devices/${encodeURIComponent(d.id)}/merge`, { method: "POST", body: { into: pick.id } });
+          close();
+          S.devices = S.devices.filter((x) => x.id !== d.id); upsertDevice(r);
+          toast({ kind: "ok", iconName: "link", title: t("device.merged_ok", { name: r.display_name }) });
+          openDevice(r.id);
+        } catch (e) { loadingBtn(ok, false); showError(e); }
+      };
+    },
+  });
 }
 
 async function forget() {

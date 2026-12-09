@@ -137,7 +137,11 @@
     "forget_offline": "清除离线设备",
     "forget_offline_text_one": "移除 {count} 台离线设备及其历史记录？",
     "forget_offline_text_other": "移除 {count} 台离线设备及其历史记录？",
-    "no_offline": "没有离线设备"
+    "no_offline": "没有离线设备",
+    "f_other": "其他网络",
+    "other_t": "在其他网络中发现的设备",
+    "other_d": "这些设备是在本机连接到另一台路由器时发现的。它们不属于你当前的网络，在这里不会触发提醒。",
+    "forget_other": "删除其他网络的设备"
   },
   "device": {
     "name": "名称",
@@ -190,7 +194,15 @@
     "tab_activity": "活动",
     "prev": "上一个设备",
     "next": "下一个设备",
-    "rename_hint": "回车保存 · Esc 取消 · 留空则使用检测到的名称"
+    "rename_hint": "回车保存 · Esc 取消 · 留空则使用检测到的名称",
+    "other_macs": "其他 MAC",
+    "other_macs_hint": "该设备使用过的其他地址，都会被识别为该设备。",
+    "merge": "与…为同一设备",
+    "merge_t": "“{name}”是你已有的设备吗？",
+    "merge_d": "选择它实际对应的设备。名称、信任状态、规则和历史记录都会保留，此后它的所有 MAC 都会被识别为该设备。",
+    "merge_ok": "合并",
+    "merge_sum": "“{a}”将合并到“{b}”，此操作无法撤销。",
+    "merged_ok": "已合并到 {name}"
   },
   "ports": {
     "quick": "快速扫描",
@@ -581,6 +593,14 @@
     "device_unknown_online": {
       "title": "未识别设备上线：{name}",
       "text": "{ip} · {vendor}"
+    },
+    "device_mac_changed": {
+      "title": "{name} 更换了 MAC 地址",
+      "text": "私有地址已轮换（{old} → {new}），已自动识别。"
+    },
+    "device_merged": {
+      "title": "已合并到 {name}",
+      "text": "{mac} 现在被识别为 {name}。"
     }
   },
   "notify": {

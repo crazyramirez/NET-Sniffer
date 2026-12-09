@@ -770,3 +770,15 @@ select.input.is-set { border-color: var(--accent); color: var(--accent); font-we
   .perm-sheet .modal-f { flex-direction: column-reverse; align-items: stretch; }
   .perm-private { margin: 0 auto; }
 }
+
+/* ---------------------------------------------------------------- merge devices dialog */
+.merge-list { margin-top: 10px; max-height: 330px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 4px; }
+.merge-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 10px; border: 1px solid transparent; border-radius: 10px;
+  background: none; cursor: pointer; text-align: left; transition: background .15s, border-color .15s; }
+.merge-item:hover { background: var(--panel-2); }
+.merge-item.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.merge-item > svg { color: var(--accent); width: 18px; height: 18px; }
+.mi-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mi-txt b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-txt .mono { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-seen { font-size: 12px; white-space: nowrap; }

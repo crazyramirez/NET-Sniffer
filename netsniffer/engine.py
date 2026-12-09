@@ -30,6 +30,48 @@ LOCAL_SUFFIX = re.compile(r"\.(lan|home|local|localdomain|fritz\.box|home\.arpa|
 ENRICH_REV = 2
 IP_CACHED_KEYS = ("mdns_name", "mdns_host", "mdns_txt", "ssdp", "wsd")
 
+# Private-address rotation (iOS 18 "Rotating", Android "non-persistent", Windows random hardware addresses):
+# the same phone shows up with a new random MAC. A distinctive name shared with exactly one vanished private-MAC
+# device is enough to recognise it; a generic one ("iPhone") only if the old address disappeared moments before.
+GENERIC_NAME = re.compile(
+    r"^(iphone|ipad|ipod|apple watch|watch|macbook( air| pro)?|imac|mac|android|phone|mobile|tablet|"
+    r"(galaxy|samsung|pixel|redmi|xiaomi|poco|oneplus|huawei|honor|oppo|vivo|realme|moto|motorola|nokia)\b.*)$")
+ROTATION_WEAK_WINDOW = 3600
+ROTATION_MAX_AGE = 30 * 86400
+USER_FIELDS = ("id", "name", "trusted", "favorite", "blocked", "notes", "first_seen", "type_locked", "ports",
+               "ports_scanned")
+
+
+def norm_name(value) -> str | None:
+    """'iPad-Diego-Ramirez-4' / 'iPad Diego Ramirez (4)' / 'pcspi [d8:3a:…]' → comparable names."""
+    if not value:
+        return None
+    s = str(value).strip().lower()
+    s = re.sub(r"\s*\[[0-9a-f:]{17}\]$", "", s)
+    s = LOCAL_SUFFIX.sub("", s)
+    s = re.sub(r"[-_.\s]+", " ", s)
+    s = re.sub(r"\s*\(\d+\)$|\s+\d+$", "", s).strip()
+    return s or None
+
+
+def identity(rec: dict) -> tuple[set[str], str | None]:
+    ex = rec.get("extra") or {}
+    found = {n for n in map(norm_name, (ex.get("mdns_name"), ex.get("mdns_host"), ex.get("netbios"),
+                                        ex.get("rdns"), rec.get("hostname"))) if n}
+    return found, rec.get("model") or None
+
+
+def id_map(existing: dict) -> dict[str, str]:
+    """Every MAC a known device has used (current + aliases) → its stable id."""
+    m: dict[str, str] = {}
+    for did, d in existing.items():
+        for alias in (d.get("extra") or {}).get("aliases") or []:
+            m[alias] = did
+        if d.get("mac"):
+            m[d["mac"]] = did
+    m.update({did: did for did in existing})
+    return m
+
 
 class Engine:
     def __init__(self, db: Database, hub: Hub, notifier: Notifier) -> None:
@@ -39,6 +81,7 @@ class Engine:
         self.ssdp: dict[str, dict] = {}
         self.wsd: dict[str, dict] = {}
         self.ip_owner: dict[str, tuple[str, float]] = {}  # ip -> (mac, last time seen at that ip)
+        self.net_id: str | None = None  # current network = gateway MAC; devices are listed per network
         self.lock = asyncio.Lock()
         self.state: dict = {"running": False, "kind": None, "phase": None, "progress": 0, "last": None,
                             "last_full": None, "found": 0, "duration": None}
@@ -47,6 +90,7 @@ class Engine:
     async def start(self) -> None:
         if demo.ENABLED:
             demo.seed(self.db)
+        self.net_id = self.db.get_setting("last_net_id")
         for d in sorted(self.db.devices(), key=lambda d: d.get("last_seen") or 0):
             if d.get("ip") and d.get("mac"):
                 self.ip_owner[d["ip"]] = (d["mac"], d.get("last_seen") or 0)
@@ -66,6 +110,7 @@ class Engine:
             info["public"] = await public_info()
         elif self.net.get("public"):
             info["public"] = self.net["public"]
+        info["net_id"] = self.net_id
         gw_ssdp = self.ssdp.get(info.get("gateway") or "")
         info["upnp_igd"] = bool(gw_ssdp and gw_ssdp.get("igd"))
         info["router_model"] = (gw_ssdp or {}).get("model")
@@ -127,9 +172,10 @@ class Engine:
                         self.net.update(upnp_igd=bool(gw.get("igd")), router_model=gw.get("model"),
                                         router_vendor=gw.get("manufacturer"))
                 existing = {d["id"]: d for d in self.db.devices()}
+                ids = id_map(existing)
                 enrich_ips = list(alive) if full else [
                     ip for ip, mac in alive.items()
-                    if mac not in existing or (existing[mac].get("extra") or {}).get("rev") != ENRICH_REV]
+                    if ids.get(mac) not in existing or (existing[ids[mac]].get("extra") or {}).get("rev") != ENRICH_REV]
                 enrich = await self._enrich(enrich_ips, existing, alive, deep) if enrich_ips else {}
                 await self._phase("merge", 92)
                 summary = await self._merge(alive, enrich, existing)
@@ -167,8 +213,9 @@ class Engine:
         await self._phase("identify", 70)
         now = time.time()
         need_ports = []
+        ids = id_map(existing)
         for ip in ips:
-            old = existing.get(alive.get(ip) or "")
+            old = existing.get(ids.get(alive.get(ip) or "", ""))
             last = ((old or {}).get("extra") or {}).get("hint_ts", 0)
             if deep or not old or now - last > 7 * 86400:
                 need_ports.append(ip)
@@ -200,19 +247,62 @@ class Engine:
         osname = {"Windows": "Windows", "Darwin": "macOS", "Linux": "Linux"}.get(platform.system(), platform.system())
         return {"type": "laptop" if battery else "desktop", "os": f"{osname} {platform.release()}".strip()}
 
+    def _set_network(self, gw_mac: str | None) -> str | None:
+        net_id = gw_mac or (f"cidr:{self.net['cidr']}" if self.net.get("cidr") else None)
+        if net_id and net_id != self.net_id:
+            self.net_id = net_id
+            self.db.set_settings({"last_net_id": net_id})
+        self.net["net_id"] = self.net_id
+        return net_id
+
+    def _rotation_match(self, rec: dict, existing: dict, taken: set[str], net_id: str | None,
+                        now: float) -> dict | None:
+        """The known device a new private MAC most likely belongs to, or None when unsure."""
+        names_, model = identity(rec)
+        if not names_ and not model:
+            return None
+        strong, weak = [], []
+        for did, d in existing.items():
+            if did in taken or not d.get("randomized") or d.get("is_self"):
+                continue
+            dnet = (d.get("extra") or {}).get("net")
+            if dnet and net_id and dnet != net_id or now - (d.get("last_seen") or 0) > ROTATION_MAX_AGE:
+                continue
+            onames, omodel = identity(d)
+            common = names_ & onames
+            if any(not GENERIC_NAME.match(n) for n in common):
+                strong.append(d)
+            elif common or (model and model == omodel):
+                weak.append(d)
+        if len(strong) == 1:
+            return strong[0]
+        if not strong and len(weak) == 1 and now - (weak[0].get("last_seen") or 0) <= ROTATION_WEAK_WINDOW:
+            return weak[0]
+        return None
+
     async def _merge(self, alive: dict[str, str], enrich: dict[str, dict], existing: dict) -> dict:
         now = time.time()
-        baseline = bool(existing)
         gw_ip = self.net.get("gateway")
         gw_mac = alive.get(gw_ip or "")
         gw_prefix = gw_mac[:8] if gw_mac else None
+        net_id = self._set_network(gw_mac)
+        ids = id_map(existing)
+        self_mac = self.net.get("mac")
+        self_id = ids.get(self_mac, self_mac) if self_mac else None
+        taken = {ids.get(m, m) for m in alive.values()}  # known devices answering right now
+        # A network seen for the first time (another router) is a new baseline, not a burst of intruders.
+        known_net = any((d.get("extra") or {}).get("net") == net_id for d in existing.values()) or any(
+            not (d.get("extra") or {}).get("net") and did in taken and did != self_id for did, d in existing.items())
+        baseline = bool(existing) and (known_net or not net_id)
         seen: set[str] = set()
         new, online, offline = [], [], []
         ip_changes: list[tuple[dict, str]] = []
+        rotated: list[tuple[dict, str]] = []
 
         for ip, mac in alive.items():
-            did = mac or f"ip:{ip}"
-            seen.add(did)
+            did = ids.get(mac, mac)
+            if did in seen:
+                continue  # one device answering on two addresses/interfaces: keep the first
             old = existing.get(did)
             rec = dict(old) if old else {
                 "id": did, "mac": mac, "first_seen": now, "name": None, "trusted": False, "favorite": False,
@@ -220,8 +310,10 @@ class Engine:
             }
             extra = dict(rec.get("extra") or {})
             extra["miss"] = 0
-            rec.update(ip=ip, last_seen=now, online=True, randomized=is_randomized_mac(mac),
+            rec.update(ip=ip, mac=mac, last_seen=now, online=True, randomized=is_randomized_mac(mac),
                        is_gateway=(ip == gw_ip), is_self=(ip == self.net.get("ip")))
+            if net_id:
+                extra["net"] = net_id
             rec["vendor"] = oui.lookup(mac) or rec.get("vendor")
             e = enrich.get(ip)
             if e and extra.get("rev") != ENRICH_REV:
@@ -273,6 +365,14 @@ class Engine:
                        "wsd": extra.get("wsd"), "open_hint": extra.get("open_hint")}
                 rec["type"], guess = classify(ctx, gw_prefix)
                 rec["os"] = guess or rec.get("os")
+            if not old and rec["randomized"] and not rec["is_self"]:
+                cand = self._rotation_match(rec, existing, taken | seen, net_id, now)
+                if cand:
+                    rec, old = self._absorb(cand, rec), cand
+                    did = cand["id"]
+                    rotated.append((rec, cand.get("mac") or did))
+                    log.info("private MAC rotation: %s is now %s", cand.get("mac"), mac)
+            seen.add(did)
             self.db.upsert_device(rec)
             if not old:
                 new.append(rec)
@@ -282,7 +382,11 @@ class Engine:
                 ip_changes.append((rec, old["ip"]))
 
         for did, old in existing.items():
-            if not old.get("online") or did in seen or old.get("is_self"):
+            if not old.get("online") or did in seen:
+                continue
+            if old.get("is_self"):
+                if did != self_id:  # this computer on another interface/network: just a stale record
+                    self.db.update_device(did, online=False, is_self=False)
                 continue
             extra = dict(old.get("extra") or {})
             extra["miss"] = extra.get("miss", 0) + 1
@@ -314,10 +418,62 @@ class Engine:
             wanted = s.get("notify_device_offline") or (rec.get("favorite") and s.get("notify_favorites", True))
             await self.notifier.alert("device_offline", "info", rec["id"],
                                       {"name": self._name(rec), "ip": rec.get("ip")}, notify=bool(wanted))
+        for rec, old_mac in rotated:
+            self.db.add_event("device_mac_changed", "info", rec["id"],
+                              {"name": self._name(rec), "old": old_mac, "new": rec["mac"]})
         for rec, old_ip in ip_changes:
             await self.notifier.alert("device_ip_changed", "info", rec["id"],
                                       {"old": old_ip, "new": rec["ip"], "name": self._name(rec)})
         return {"found": len(alive), "new": len(new), "online": len(online), "offline": len(offline)}
+
+    @staticmethod
+    def _absorb(known: dict, fresh: dict) -> dict:
+        """`known` device now answers with `fresh`'s MAC: keep what the user set, take what was just observed."""
+        rec = dict(known)
+        rec.update({k: v for k, v in fresh.items() if k not in USER_FIELDS})
+        if known.get("type_locked"):
+            rec["type"] = known.get("type")
+        extra = {**(known.get("extra") or {}), **(fresh.get("extra") or {})}
+        aliases = set((known.get("extra") or {}).get("aliases") or []) | {known.get("mac"), known["id"]}
+        extra["aliases"] = sorted(a for a in aliases if a and ":" in a and a != fresh["mac"])
+        rec["extra"] = extra
+        rec["services"] = sorted(set(known.get("services") or []) | set(fresh.get("services") or []))
+        return rec
+
+    def merge(self, keep_id: str, other_id: str) -> dict:
+        """User says `other` is the same physical device as `keep`: one record, every MAC recognised."""
+        keep, other = self.db.device(keep_id), self.db.device(other_id)
+        if not keep or not other or keep_id == other_id:
+            raise ValueError("device_not_found")
+        live = keep if (keep.get("last_seen") or 0) >= (other.get("last_seen") or 0) else other
+        rec = self._absorb(keep, {k: live.get(k) for k in ("ip", "mac", "randomized", "vendor", "online",
+                                                            "last_seen", "is_self", "is_gateway")}
+                           | {"extra": {**(other.get("extra") or {}), **(keep.get("extra") or {})}})
+        aliases = set(rec["extra"]["aliases"]) | set((other.get("extra") or {}).get("aliases") or []) \
+            | {other.get("mac"), other_id, keep.get("mac")}
+        rec["extra"]["aliases"] = sorted(a for a in aliases if a and ":" in a and a != rec["mac"])
+        rec.update(
+            online=bool(keep.get("online") or other.get("online")),
+            first_seen=min([x for x in (keep.get("first_seen"), other.get("first_seen")) if x] or [time.time()]),
+            name=keep.get("name") or other.get("name"), hostname=keep.get("hostname") or other.get("hostname"),
+            model=keep.get("model") or other.get("model"), trusted=bool(keep.get("trusted") or other.get("trusted")),
+            favorite=bool(keep.get("favorite") or other.get("favorite")),
+            blocked=bool(keep.get("blocked") or other.get("blocked")),
+            notes="\n".join(n for n in (keep.get("notes"), other.get("notes")) if n),
+            services=sorted(set(keep.get("services") or []) | set(other.get("services") or [])),
+        )
+        self.db.upsert_device(rec)
+        self.db.reassign_device(other_id, keep_id)
+        self.db.delete_device(other_id)
+        self.db.add_event("device_merged", "info", keep_id, {"name": self._name(rec), "mac": other.get("mac")})
+        return rec
+
+    def on_current_net(self, d: dict) -> bool:
+        dnet = (d.get("extra") or {}).get("net")
+        return not self.net_id or not dnet or dnet == self.net_id or bool(d.get("is_self"))
+
+    def other_count(self) -> int:
+        return sum(1 for d in self.db.devices() if not self.on_current_net(d))
 
     @staticmethod
     def _name(rec: dict) -> str:
@@ -326,11 +482,10 @@ class Engine:
                              "ssdp_name": (ex.get("ssdp") or {}).get("friendly_name")})
 
     # ------------------------------------------------------------------ views
-    def devices(self) -> list[dict]:
-        out = []
-        for d in self.db.devices():
-            out.append(self.present(d))
-        return out
+    def devices(self, scope: str = "current") -> list[dict]:
+        """Devices of the network we're on ('current'), of the other networks seen ('other'), or 'all'."""
+        return [self.present(d) for d in self.db.devices()
+                if scope == "all" or (scope == "other") != self.on_current_net(d)]
 
     def present(self, d: dict) -> dict:
         ex = d.get("extra") or {}
@@ -340,6 +495,8 @@ class Engine:
         d["netbios"] = ex.get("netbios")
         d["ssdp"] = ex.get("ssdp")
         d["open_hint"] = ex.get("open_hint") or []
+        d["aliases"] = ex.get("aliases") or []
+        d["net_id"] = ex.get("net")
         d.pop("extra", None)
         d["extra"] = {k: ex.get(k) for k in ("workgroup", "rdns", "mdns_host", "mdns_txt", "wsd", "hint_ts")
                       if ex.get(k)}

@@ -137,7 +137,11 @@
     "forget_offline": "Offline-Geräte entfernen",
     "forget_offline_text_one": "{count} Offline-Gerät und seinen Verlauf entfernen?",
     "forget_offline_text_other": "{count} Offline-Geräte und ihren Verlauf entfernen?",
-    "no_offline": "Es gibt keine Offline-Geräte"
+    "no_offline": "Es gibt keine Offline-Geräte",
+    "f_other": "Andere Netzwerke",
+    "other_t": "In anderen Netzwerken gesehene Geräte",
+    "other_d": "Gefunden, während dieser Computer mit einem anderen Router verbunden war. Sie gehören nicht zu deinem aktuellen Netzwerk und lösen hier keine Warnungen aus.",
+    "forget_other": "Geräte anderer Netzwerke vergessen"
   },
   "device": {
     "name": "Name",
@@ -190,7 +194,15 @@
     "tab_activity": "Aktivität",
     "prev": "Vorheriges Gerät",
     "next": "Nächstes Gerät",
-    "rename_hint": "Enter zum Speichern · Esc zum Abbrechen · leer für den erkannten Namen"
+    "rename_hint": "Enter zum Speichern · Esc zum Abbrechen · leer für den erkannten Namen",
+    "other_macs": "Weitere MACs",
+    "other_macs_hint": "Adressen, die dieses Gerät ebenfalls verwendet hat: alle werden als dieses Gerät erkannt.",
+    "merge": "Gleiches Gerät wie…",
+    "merge_t": "Ist „{name}“ ein Gerät, das du schon hast?",
+    "merge_d": "Wähle das Gerät, das es wirklich ist. Name, Vertrauen, Regeln und Verlauf bleiben erhalten, und alle MACs werden ab jetzt als dieses Gerät erkannt.",
+    "merge_ok": "Zusammenführen",
+    "merge_sum": "„{a}“ wird mit „{b}“ zusammengeführt. Das lässt sich nicht rückgängig machen.",
+    "merged_ok": "Mit {name} zusammengeführt"
   },
   "ports": {
     "quick": "Schnellscan",
@@ -581,6 +593,14 @@
     "device_unknown_online": {
       "title": "Unbekanntes Gerät online: {name}",
       "text": "{ip} · {vendor}"
+    },
+    "device_mac_changed": {
+      "title": "{name} hat die MAC-Adresse gewechselt",
+      "text": "Private Adresse rotiert ({old} → {new}). Automatisch erkannt."
+    },
+    "device_merged": {
+      "title": "Mit {name} zusammengeführt",
+      "text": "{mac} wird jetzt als {name} erkannt."
     }
   },
   "notify": {

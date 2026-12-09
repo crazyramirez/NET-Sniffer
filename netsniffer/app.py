@@ -152,6 +152,7 @@ class Context:
             "update": self.updater.state, "unread": self.db.unread_count(), "blocking": self.blocker.status(),
             "remote": self.remote_status(), "speed_last": (self.db.speedtests(1) or [None])[0],
             "audit_last": self.audit_last, "bandwidth": self.monitor.bandwidth,
+            "other_devices": self.engine.other_count(),
         }
 
 
@@ -261,8 +262,8 @@ def create_app(ctx: Context) -> FastAPI:
         return {"started": True}
 
     @app.get("/api/devices", dependencies=A)
-    async def devices():
-        return ctx.engine.devices()
+    async def devices(scope: str = "current"):
+        return ctx.engine.devices(scope if scope in ("current", "other", "all") else "current")
 
     def get_dev(device_id: str) -> dict:
         d = ctx.db.device(device_id)
@@ -302,6 +303,20 @@ def create_app(ctx: Context) -> FastAPI:
                 ctx.db.update_device(d["id"], trusted=True)
         await ctx.hub.broadcast("devices", ctx.engine.devices())
         return {"ok": True}
+
+    @app.post("/api/devices/{device_id}/merge", dependencies=A)
+    async def merge_device(device_id: str, body: dict = Body(...)):
+        """`device_id` is the same physical device as body["into"]: fold it into that one."""
+        into = str(body.get("into") or "")
+        get_dev(device_id)
+        get_dev(into)
+        try:
+            rec = ctx.engine.merge(into, device_id)
+        except ValueError:
+            raise err(400, "device_not_found") from None
+        await ctx.blocker.reconcile(force=True)  # blocks/pauses now follow the device's current MAC
+        await ctx.hub.broadcast("devices", ctx.engine.devices())
+        return ctx.engine.present(rec)
 
     @app.delete("/api/devices/{device_id}", dependencies=A)
     async def delete_device(device_id: str):

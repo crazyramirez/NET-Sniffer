@@ -137,7 +137,11 @@
     "forget_offline": "Forget offline devices",
     "forget_offline_text_one": "Remove {count} offline device and its history?",
     "forget_offline_text_other": "Remove {count} offline devices and their history?",
-    "no_offline": "There are no offline devices"
+    "no_offline": "There are no offline devices",
+    "f_other": "Other networks",
+    "other_t": "Devices seen on other networks",
+    "other_d": "Found while this computer was connected to another router. They aren't part of your current network and don't trigger alerts here.",
+    "forget_other": "Forget devices from other networks"
   },
   "device": {
     "name": "Name",
@@ -190,7 +194,15 @@
     "tab_activity": "Activity",
     "prev": "Previous device",
     "next": "Next device",
-    "rename_hint": "Enter to save · Esc to cancel · leave empty to use the detected name"
+    "rename_hint": "Enter to save · Esc to cancel · leave empty to use the detected name",
+    "other_macs": "Other MACs",
+    "other_macs_hint": "Addresses this device has also used: all are recognised as it.",
+    "merge": "Same device as…",
+    "merge_t": "Is “{name}” a device you already have?",
+    "merge_d": "Pick the device it really is. Its name, trust, rules and history are kept, and every MAC is recognised as that device from now on.",
+    "merge_ok": "Merge",
+    "merge_sum": "“{a}” will be merged into “{b}”. This can't be undone.",
+    "merged_ok": "Merged into {name}"
   },
   "ports": {
     "quick": "Quick scan",
@@ -581,6 +593,14 @@
     "device_unknown_online": {
       "title": "Unrecognized device online: {name}",
       "text": "{ip} · {vendor}"
+    },
+    "device_mac_changed": {
+      "title": "{name} changed its MAC address",
+      "text": "Private address rotated ({old} → {new}). Recognised automatically."
+    },
+    "device_merged": {
+      "title": "Merged into {name}",
+      "text": "{mac} is now recognised as {name}."
     }
   },
   "notify": {

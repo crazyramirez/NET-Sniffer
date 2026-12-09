@@ -137,7 +137,11 @@
     "forget_offline": "オフラインのデバイスを削除",
     "forget_offline_text_one": "オフラインのデバイス {count} 台とその履歴を削除しますか？",
     "forget_offline_text_other": "オフラインのデバイス {count} 台とその履歴を削除しますか？",
-    "no_offline": "オフラインのデバイスはありません"
+    "no_offline": "オフラインのデバイスはありません",
+    "f_other": "他のネットワーク",
+    "other_t": "他のネットワークで検出されたデバイス",
+    "other_d": "このコンピューターが別のルーターに接続していたときに検出されました。現在のネットワークには含まれず、ここでは通知されません。",
+    "forget_other": "他のネットワークのデバイスを削除"
   },
   "device": {
     "name": "名前",
@@ -190,7 +194,15 @@
     "tab_activity": "アクティビティ",
     "prev": "前のデバイス",
     "next": "次のデバイス",
-    "rename_hint": "Enter で保存 · Esc でキャンセル · 空欄で検出名を使用"
+    "rename_hint": "Enter で保存 · Esc でキャンセル · 空欄で検出名を使用",
+    "other_macs": "その他の MAC",
+    "other_macs_hint": "このデバイスが使用したことのあるアドレス。すべてこのデバイスとして認識されます。",
+    "merge": "同じデバイスとして統合…",
+    "merge_t": "「{name}」は既に登録済みのデバイスですか？",
+    "merge_d": "実際のデバイスを選んでください。名前・信頼設定・ルール・履歴は保持され、今後はすべての MAC がそのデバイスとして認識されます。",
+    "merge_ok": "統合",
+    "merge_sum": "「{a}」を「{b}」に統合します。元に戻せません。",
+    "merged_ok": "{name} に統合しました"
   },
   "ports": {
     "quick": "クイックスキャン",
@@ -581,6 +593,14 @@
     "device_unknown_online": {
       "title": "未確認デバイスが接続：{name}",
       "text": "{ip} · {vendor}"
+    },
+    "device_mac_changed": {
+      "title": "{name} の MAC アドレスが変わりました",
+      "text": "プライベートアドレスが変更されました（{old} → {new}）。自動的に認識しました。"
+    },
+    "device_merged": {
+      "title": "{name} に統合しました",
+      "text": "{mac} は {name} として認識されます。"
     }
   },
   "notify": {

@@ -14,7 +14,8 @@ const color = (d) => TYPE_COLORS[d.type] || TYPE_COLORS.unknown;
 
 function filtered() {
   const day = Date.now() / 1000 - 86400, q = st.q.trim().toLowerCase();
-  const list = S.devices.filter((d) => {
+  const other = st.filter === "other";
+  const list = (other ? st.others || [] : S.devices).filter((d) => {
     if (st.filter === "online" && !d.online) return false;
     if (st.filter === "offline" && d.online) return false;
     if (st.filter === "untrusted" && (d.trusted || d.is_self)) return false;
@@ -40,7 +41,7 @@ function counts() {
   return {
     all: S.devices.length, online: S.devices.filter((d) => d.online).length, offline: S.devices.filter((d) => !d.online).length,
     untrusted: S.devices.filter((d) => !d.trusted && !d.is_self).length, new: S.devices.filter((d) => d.first_seen > day).length,
-    blocked: S.devices.filter((d) => d.blocked).length,
+    blocked: S.devices.filter((d) => d.blocked).length, other: st.others ? st.others.length : S.other_devices || 0,
   };
 }
 
@@ -99,7 +100,7 @@ function paint() {
   const types = [...new Set(S.devices.map((d) => d.type || "unknown"))].sort((a, b) => t(`types.${a}`).localeCompare(t(`types.${b}`)));
   root.innerHTML = html`
     <div class="toolbar">
-      <div class="row wrap" style="gap:6px">${["all", "online", "offline", "untrusted", "new", "blocked"].filter((f) => f !== "blocked" || c.blocked).map((f) =>
+      <div class="row wrap" style="gap:6px">${["all", "online", "offline", "untrusted", "new", "blocked", "other"].filter((f) => (f !== "blocked" || c.blocked) && (f !== "other" || c.other)).map((f) =>
         html`<button class="chip ${st.filter === f ? "on" : ""}" data-filter="${f}">${t(`devices.f_${f}`)} <span class="n">${c[f]}</span></button>`)}
         ${st.type ? html`<button class="chip type-active" data-cleartype title="${t("devices.all_types")}">${raw(avatar(st.type, "xs"))}${t(`types.${st.type}`)} ${ico("x")}</button>` : ""}</div>
       <div class="grow"></div>
@@ -108,6 +109,7 @@ function paint() {
       <div class="seg"><button class="${st.view === "list" ? "on" : ""}" data-view="list" aria-label="list">${ico("list")}</button><button class="${st.view === "grid" ? "on" : ""}" data-view="grid" aria-label="grid">${ico("grid")}</button></div>
       <button class="btn icon sm" id="more" aria-label="${t("common.more")}">${ico("more")}</button>
     </div>
+    ${st.filter === "other" ? html`<div class="banner info" style="margin-bottom:14px"><div class="b-ico">${ico("router")}</div><div class="b-txt"><div class="b-t">${t("devices.other_t")}</div><div class="b-d">${t("devices.other_d")}</div></div></div>` : ""}
     ${st.q ? html`<div class="faint" style="margin:-6px 0 12px">${t("devices.results", { count: list.length, q: st.q })}</div>` : ""}
     ${list.length ? (st.view === "grid" ? gridView(list) : listView(list)) :
       S.devices.length ? html`<div class="card">${emptyState("search", t("devices.none_match"), t("devices.none_match_hint"))}</div>` :
@@ -126,7 +128,11 @@ async function toggleFav(id, btn) {
 function bind() {
   root.onclick = async (e) => {
     const fav = e.target.closest("[data-fav]"); if (fav) { e.stopPropagation(); return toggleFav(fav.dataset.fav, fav); }
-    const f = e.target.closest("[data-filter]"); if (f) { st.filter = f.dataset.filter; return paint(); }
+    const f = e.target.closest("[data-filter]"); if (f) {
+      st.filter = f.dataset.filter;
+      if (st.filter === "other") { try { st.others = await api("/devices?scope=other"); } catch (er) { showError(er); } }
+      return paint();
+    }
     if (e.target.closest("[data-cleartype]")) { st.type = ""; return paint(); }
     const v = e.target.closest("[data-view]"); if (v) { st.view = v.dataset.view; try { localStorage.setItem("ns-view", st.view); } catch { /* */ } return paint(); }
     const s = e.target.closest("[data-sort]"); if (s) { if (st.sort === s.dataset.sort) st.dir *= -1; else { st.sort = s.dataset.sort; st.dir = 1; } return paint(); }
@@ -138,7 +144,7 @@ function bind() {
         { label: t("devices.trust_all"), icon: "shieldCheck", action: trustAll },
         { label: t("devices.export_csv"), icon: "download", action: () => (location.href = "/api/export/devices.csv") },
         { sep: true },
-        { label: t("devices.forget_offline"), icon: "trash", action: forgetOffline },
+        { label: st.filter === "other" ? t("devices.forget_other") : t("devices.forget_offline"), icon: "trash", action: forgetOffline },
       ]);
     }
   };
@@ -156,11 +162,20 @@ async function trustAll() {
 }
 
 async function forgetOffline() {
+  if (st.filter === "other") return forgetOthers();
   const off = S.devices.filter((d) => !d.online && !d.is_self);
   if (!off.length) return toast({ title: t("devices.no_offline") });
   if (!(await confirmDialog({ title: t("devices.forget_offline"), text: t("devices.forget_offline_text", { count: off.length }), ok: t("common.delete"), cancel: t("common.cancel"), danger: true }))) return;
   for (const d of off) await api(`/devices/${encodeURIComponent(d.id)}`, { method: "DELETE" }).catch(() => {});
   S.devices = S.devices.filter((d) => d.online || d.is_self); paint();
+}
+
+async function forgetOthers() {
+  const off = st.others || [];
+  if (!off.length) return;
+  if (!(await confirmDialog({ title: t("devices.forget_other"), text: t("devices.forget_offline_text", { count: off.length }), ok: t("common.delete"), cancel: t("common.cancel"), danger: true }))) return;
+  for (const d of off) await api(`/devices/${encodeURIComponent(d.id)}`, { method: "DELETE" }).catch(() => {});
+  st.others = []; S.other_devices = 0; st.filter = "all"; paint();
 }
 
 /** ids in the order currently shown (used by the detail panel for previous / next). */
@@ -179,6 +194,10 @@ function render(el, arg, params) {
 let raf = false;
 function onEvent(type) {
   if (!root || !["devices", "device", "resync"].includes(type) || raf) return;
+  if (st.filter === "other" && type !== "device") {
+    api("/devices?scope=other").then((r) => { st.others = r; if (root) paint(); }).catch(() => {});
+    return;
+  }
   raf = true;
   requestAnimationFrame(() => { raf = false; if (root && document.body.contains(root)) { const sc = $("#content").scrollTop; paint(); $("#content").scrollTop = sc; } });
 }

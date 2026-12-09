@@ -158,6 +158,22 @@ class Database:
         sets = ",".join(f"{k}=?" for k in fields)
         self.x(f"UPDATE devices SET {sets} WHERE id=?", [*fields.values(), device_id])
 
+    def reassign_device(self, old_id: str, new_id: str) -> None:
+        """Move history and parental-control references of one device id onto another (device merge)."""
+        self.x("UPDATE events SET device_id=? WHERE device_id=?", (new_id, old_id))
+        for r in self.q("SELECT id, name, devices FROM rules"):
+            try:
+                devs = json.loads(r["devices"] or "[]")
+            except ValueError:
+                devs = []
+            name = r["name"]
+            if old_id not in devs and name != f"__pause__{old_id}":
+                continue
+            devs = list(dict.fromkeys(new_id if d == old_id else d for d in devs))
+            if name == f"__pause__{old_id}":
+                name = f"__pause__{new_id}"
+            self.x("UPDATE rules SET devices=?, name=? WHERE id=?", (json.dumps(devs), name, r["id"]))
+
     def delete_device(self, device_id: str) -> None:
         self.x("DELETE FROM devices WHERE id=?", (device_id,))
         self.x("DELETE FROM events WHERE device_id=?", (device_id,))

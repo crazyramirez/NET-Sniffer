@@ -137,7 +137,11 @@
     "forget_offline": "Olvidar dispositivos sin conexión",
     "forget_offline_text_one": "¿Eliminar {count} dispositivo sin conexión y su historial?",
     "forget_offline_text_other": "¿Eliminar {count} dispositivos sin conexión y su historial?",
-    "no_offline": "No hay dispositivos sin conexión"
+    "no_offline": "No hay dispositivos sin conexión",
+    "f_other": "Otras redes",
+    "other_t": "Dispositivos vistos en otras redes",
+    "other_d": "Se encontraron mientras este equipo estaba conectado a otro router. No forman parte de tu red actual y aquí no generan avisos.",
+    "forget_other": "Olvidar dispositivos de otras redes"
   },
   "device": {
     "name": "Nombre",
@@ -190,7 +194,15 @@
     "tab_activity": "Actividad",
     "prev": "Dispositivo anterior",
     "next": "Dispositivo siguiente",
-    "rename_hint": "Enter para guardar · Esc para cancelar · vacío para usar el nombre detectado"
+    "rename_hint": "Enter para guardar · Esc para cancelar · vacío para usar el nombre detectado",
+    "other_macs": "Otras MAC",
+    "other_macs_hint": "Direcciones que este dispositivo también ha usado: todas se reconocen como él.",
+    "merge": "Es el mismo que…",
+    "merge_t": "¿«{name}» es un dispositivo que ya tienes?",
+    "merge_d": "Elige qué dispositivo es en realidad. Se conservan su nombre, confianza, reglas e historial, y a partir de ahora todas sus MAC se reconocen como ese dispositivo.",
+    "merge_ok": "Combinar",
+    "merge_sum": "«{a}» se combinará con «{b}». No se puede deshacer.",
+    "merged_ok": "Combinado con {name}"
   },
   "ports": {
     "quick": "Escaneo rápido",
@@ -581,6 +593,14 @@
     "device_unknown_online": {
       "title": "Dispositivo desconocido conectado: {name}",
       "text": "{ip} · {vendor}"
+    },
+    "device_mac_changed": {
+      "title": "{name} ha cambiado de MAC",
+      "text": "Dirección privada rotada ({old} → {new}). Reconocido automáticamente."
+    },
+    "device_merged": {
+      "title": "Combinado con {name}",
+      "text": "{mac} ahora se reconoce como {name}."
     }
   },
   "notify": {

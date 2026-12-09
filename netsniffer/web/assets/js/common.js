@@ -43,6 +43,7 @@ export const EVENT_ICON = {
   device_new: "radar", device_first_seen: "radar", device_unknown_online: "shieldAlert", device_online: "power", device_offline: "power", device_ip_changed: "refresh",
   internet_down: "globe", internet_up: "globe", gateway_down: "t_router", security_issues: "shieldAlert", camera_detected: "t_camera",
   device_blocked: "ban", device_unblocked: "unlock", update_installed: "download",
+  device_mac_changed: "refresh", device_merged: "link",
 };
 export function eventClass(ev) {
   if (ev.kind === "internet_up" || ev.kind === "device_online") return "ok";

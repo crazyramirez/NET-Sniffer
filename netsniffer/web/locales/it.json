@@ -137,7 +137,11 @@
     "forget_offline": "Dimentica i dispositivi offline",
     "forget_offline_text_one": "Rimuovere {count} dispositivo offline e la sua cronologia?",
     "forget_offline_text_other": "Rimuovere {count} dispositivi offline e la loro cronologia?",
-    "no_offline": "Non ci sono dispositivi offline"
+    "no_offline": "Non ci sono dispositivi offline",
+    "f_other": "Altre reti",
+    "other_t": "Dispositivi visti su altre reti",
+    "other_d": "Trovati mentre questo computer era connesso a un altro router. Non fanno parte della rete attuale e qui non generano avvisi.",
+    "forget_other": "Dimentica i dispositivi di altre reti"
   },
   "device": {
     "name": "Nome",
@@ -190,7 +194,15 @@
     "tab_activity": "Attività",
     "prev": "Dispositivo precedente",
     "next": "Dispositivo successivo",
-    "rename_hint": "Invio per salvare · Esc per annullare · vuoto per il nome rilevato"
+    "rename_hint": "Invio per salvare · Esc per annullare · vuoto per il nome rilevato",
+    "other_macs": "Altri MAC",
+    "other_macs_hint": "Indirizzi usati anche da questo dispositivo: tutti vengono riconosciuti come lui.",
+    "merge": "Stesso dispositivo di…",
+    "merge_t": "«{name}» è un dispositivo che hai già?",
+    "merge_d": "Scegli quale dispositivo è davvero. Nome, fiducia, regole e cronologia vengono mantenuti e d'ora in poi tutti i suoi MAC saranno riconosciuti come quel dispositivo.",
+    "merge_ok": "Unisci",
+    "merge_sum": "«{a}» verrà unito a «{b}». Non si può annullare.",
+    "merged_ok": "Unito a {name}"
   },
   "ports": {
     "quick": "Scansione rapida",
@@ -581,6 +593,14 @@
     "device_unknown_online": {
       "title": "Dispositivo sconosciuto online: {name}",
       "text": "{ip} · {vendor}"
+    },
+    "device_mac_changed": {
+      "title": "{name} ha cambiato indirizzo MAC",
+      "text": "Indirizzo privato ruotato ({old} → {new}). Riconosciuto automaticamente."
+    },
+    "device_merged": {
+      "title": "Unito a {name}",
+      "text": "{mac} ora viene riconosciuto come {name}."
     }
   },
   "notify": {

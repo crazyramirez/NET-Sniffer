@@ -137,7 +137,11 @@
     "forget_offline": "Oublier les appareils hors ligne",
     "forget_offline_text_one": "Supprimer {count} appareil hors ligne et son historique ?",
     "forget_offline_text_other": "Supprimer {count} appareils hors ligne et leur historique ?",
-    "no_offline": "Aucun appareil hors ligne"
+    "no_offline": "Aucun appareil hors ligne",
+    "f_other": "Autres réseaux",
+    "other_t": "Appareils vus sur d'autres réseaux",
+    "other_d": "Détectés pendant que cet ordinateur était connecté à un autre routeur. Ils ne font pas partie de votre réseau actuel et ne déclenchent pas d'alertes ici.",
+    "forget_other": "Oublier les appareils des autres réseaux"
   },
   "device": {
     "name": "Nom",
@@ -190,7 +194,15 @@
     "tab_activity": "Activité",
     "prev": "Appareil précédent",
     "next": "Appareil suivant",
-    "rename_hint": "Entrée pour enregistrer · Échap pour annuler · vide pour le nom détecté"
+    "rename_hint": "Entrée pour enregistrer · Échap pour annuler · vide pour le nom détecté",
+    "other_macs": "Autres MAC",
+    "other_macs_hint": "Adresses aussi utilisées par cet appareil : toutes sont reconnues comme lui.",
+    "merge": "Même appareil que…",
+    "merge_t": "« {name} » est-il un appareil que vous avez déjà ?",
+    "merge_d": "Choisissez l'appareil qu'il est vraiment. Son nom, sa confiance, ses règles et son historique sont conservés, et toutes ses MAC seront désormais reconnues comme cet appareil.",
+    "merge_ok": "Fusionner",
+    "merge_sum": "« {a} » sera fusionné avec « {b} ». Action irréversible.",
+    "merged_ok": "Fusionné avec {name}"
   },
   "ports": {
     "quick": "Analyse rapide",
@@ -581,6 +593,14 @@
     "device_unknown_online": {
       "title": "Appareil non reconnu connecté : {name}",
       "text": "{ip} · {vendor}"
+    },
+    "device_mac_changed": {
+      "title": "{name} a changé d'adresse MAC",
+      "text": "Adresse privée renouvelée ({old} → {new}). Reconnu automatiquement."
+    },
+    "device_merged": {
+      "title": "Fusionné avec {name}",
+      "text": "{mac} est désormais reconnu comme {name}."
     }
   },
   "notify": {

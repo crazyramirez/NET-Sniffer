@@ -2,6 +2,7 @@
 export const S = {
   app: {}, network: {}, scan: {}, devices: [], monitor: {}, settings: {}, update: {},
   unread: 0, blocking: {}, remote: {}, speed_last: null, audit_last: null, bandwidth: {}, bw: [], ws: false,
+  other_devices: 0, // devices last seen on other networks (other router), not listed by default
 };
 const bus = new EventTarget();
 export const on = (type, fn) => { const h = (e) => fn(e.detail); bus.addEventListener(type, h); return () => bus.removeEventListener(type, h); };
