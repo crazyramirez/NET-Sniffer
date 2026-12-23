@@ -2,6 +2,6 @@
 
 __app_name__ = "NET Sniffer"
 __app_id__ = "NETSniffer"
-__version__ = "1.0.7"
+__version__ = "1.0.8"
 # GitHub repository used by the auto-updater ("owner/name"). Can be overridden with NETSNIFFER_REPO.
 GITHUB_REPO = "crazyramirez/NET-Sniffer"
