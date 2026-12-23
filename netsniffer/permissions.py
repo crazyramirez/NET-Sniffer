@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import subprocess
 import sys
 import time
@@ -29,6 +30,7 @@ SETTINGS_URLS = {
     "location": "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices",
 }
 NAMES = tuple(SETTINGS_URLS)
+WINDOWS_NOTIFICATIONS_URL = "ms-settings:notifications"
 # A request answered faster than this never showed the macOS prompt (already decided, or refused outright).
 PROMPT_MIN_S = 1.5
 _wifi_refresh_ts = -1e9
@@ -89,3 +91,7 @@ async def request(ctx: Context, name: str) -> None:
 def open_settings(name: str) -> None:
     subprocess.Popen(["/usr/bin/open", SETTINGS_URLS[name]], stdin=subprocess.DEVNULL,  # noqa: S603
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def open_windows_notifications() -> None:
+    os.startfile(WINDOWS_NOTIFICATIONS_URL)  # noqa: S606

@@ -22,7 +22,7 @@ from . import __app_name__, __version__, demo, i18n, permissions
 from .audit import Auditor
 from .auth import COOKIE, RateLimiter, hash_password, new_token, verify_password
 from .blocking import BlockError, BlockManager
-from .config import DEFAULT_SETTINGS, SECRET_SETTINGS, SUPPORTED_LANGUAGES, WEB_DIR
+from .config import DEFAULT_SETTINGS, IS_WINDOWS, SECRET_SETTINGS, SUPPORTED_LANGUAGES, WEB_DIR
 from .db import Database
 from .engine import Engine
 from .hub import Hub
@@ -625,9 +625,12 @@ def create_app(ctx: Context) -> FastAPI:
         return Response(buf.getvalue(), media_type="image/svg+xml")
 
     # ------------------------------------------------------------------ OS permissions (macOS desktop)
+    def on_this_computer(request: Request) -> bool:
+        # only the app's own window may prompt or open the system settings, never a remote browser
+        return not demo.ENABLED and client_ip(request) in ("127.0.0.1", "::1")
+
     def on_this_mac(request: Request) -> bool:
-        # only the app's own window may prompt or open System Settings, never a remote browser
-        return permissions.applicable(ctx) and not demo.ENABLED and client_ip(request) in ("127.0.0.1", "::1")
+        return permissions.applicable(ctx) and on_this_computer(request)
 
     @app.get("/api/system/permissions", dependencies=A)
     async def permissions_get(request: Request):
@@ -645,10 +648,25 @@ def create_app(ctx: Context) -> FastAPI:
             await permissions.request(ctx, name)
         return {"applicable": True, **await permissions.status(ctx)}
 
-    @app.post("/api/settings/notify-test", dependencies=A)
-    async def notify_test():
-        await ctx.notifier.test()
+    async def notify_state(request: Request) -> dict:
+        blocked = not demo.ENABLED and await ctx.notifier.blocked()
+        return {"blocked": blocked, "can_open": blocked and on_this_computer(request)}
+
+    @app.get("/api/settings/notify-status", dependencies=A)
+    async def notify_status(request: Request):
+        return await notify_state(request)
+
+    @app.post("/api/settings/notify-open", dependencies=A)
+    async def notify_open(request: Request):
+        if not IS_WINDOWS or ctx.headless or not on_this_computer(request):
+            raise err(404, "generic")
+        permissions.open_windows_notifications()
         return {"ok": True}
+
+    @app.post("/api/settings/notify-test", dependencies=A)
+    async def notify_test(request: Request):
+        await ctx.notifier.test()
+        return await notify_state(request)
 
     # ------------------------------------------------------------------ updates
     @app.get("/api/update", dependencies=A)

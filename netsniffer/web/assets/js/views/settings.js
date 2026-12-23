@@ -6,7 +6,7 @@ import { openPermissions } from "../permissions.js";
 import { S } from "../store.js";
 import { $, confirmDialog, copyText, html, ico, loadingBtn, openModal, toast } from "../ui.js";
 
-let root;
+let root, notifyTimer;
 const SECTIONS = ["general", "background", "scanning", "notifications", "remote", "blocking", "updates", "privacy", "about"];
 
 // keep browser/WebView autofill away from settings fields: a text input next to a password one
@@ -55,11 +55,30 @@ function background() {
     ${row(t("settings.bg_login"), t("settings.bg_login_d"), sw("launch_at_login"))}`, t("settings.background_d"));
 }
 
+// Windows has its own switch per app: when it's off, alerts are sent but never shown
+function blockedBanner() {
+  const n = S.notify;
+  if (!n?.blocked || !S.settings.notify_enabled || !S.settings.notify_desktop) return "";
+  return html`<div class="banner warn" style="margin-bottom:6px;flex-wrap:wrap"><div class="b-ico">${ico("alert")}</div>
+    <div class="b-txt" style="flex-basis:180px"><div class="b-t">${t("settings.n_blocked")}</div><div class="b-d">${t("settings.n_blocked_d")}</div></div>
+    ${n.can_open ? html`<button class="btn sm" id="n-open">${ico("external")} ${t("settings.n_blocked_open")}</button>` : ""}</div>`;
+}
+
+function setNotify(state) {
+  S.notify = state;
+  const el = root && $("#n-blocked"); if (el) el.innerHTML = blockedBanner();
+}
+
+async function checkNotify() {
+  try { setNotify(await api("/settings/notify-status")); } catch { /* keep the last known state */ }
+}
+
 function notifications() {
   const s = S.settings, off = !s.notify_enabled;
   const nsw = (key) => sw(key, { disabled: off });
   const group = (label) => html`<div class="nav-label" style="padding:16px 0 2px">${label}</div>`;
   return card("notifications", "bell", t("settings.notifications"), html`
+    <div id="n-blocked">${blockedBanner()}</div>
     ${row(html`<b>${t("settings.n_master")}</b>`, t("settings.n_master_d"), sw("notify_enabled"))}
     <div style="${off ? "opacity:.5" : ""}">
     ${group(t("settings.n_g_devices"))}
@@ -188,6 +207,9 @@ function passwordModal() {
 
 function render(el, arg) {
   root = el; paint();
+  checkNotify();
+  clearInterval(notifyTimer); // the warning goes away by itself once the switch is on
+  notifyTimer = setInterval(() => { if (S.notify?.blocked && document.visibilityState === "visible") checkNotify(); }, 3000);
   if (arg) setTimeout(() => $(`#sec-${arg}`)?.scrollIntoView({ behavior: "instant", block: "start" }), 60);
   el.onclick = async (e) => {
     // only match inside this view: <html> itself carries data-theme, so an unscoped closest() hit it on every click
@@ -200,7 +222,12 @@ function render(el, arg) {
     const cp = hit("[data-copy]"); if (cp) return copyText(cp.dataset.copy).then(() => toast({ kind: "ok", title: t("common.copied") }));
     const id = e.target.closest("button")?.id;
     try {
-      if (id === "n-test") { await api("/settings/notify-test", { method: "POST" }); toast({ kind: "ok", title: t("settings.n_test_sent") }); }
+      if (id === "n-test") {
+        setNotify(await api("/settings/notify-test", { method: "POST" }));
+        toast(S.notify.blocked ? { kind: "warning", title: t("settings.n_blocked"), text: t("settings.n_blocked_d"), timeout: 8000 }
+          : { kind: "ok", title: t("settings.n_test_sent") });
+      }
+      if (id === "n-open") await api("/settings/notify-open", { method: "POST" });
       if (id === "r-pass") passwordModal();
       if (id === "perm-open") { const r = await openPermissions({ onGranted: () => startScan() }); paint(); return r; }
       if (id === "b-test") { const b = e.target.closest("button"); loadingBtn(b, true); try { const r = await api("/blocking/test", { method: "POST" }); toast({ kind: "ok", title: t("block.test_ok"), text: r.info }); } finally { loadingBtn(b, false); } }
@@ -230,4 +257,4 @@ function onEvent(type) {
   if (!root) return;
   if (["update", "settings", "blocking"].includes(type) && !root.contains(document.activeElement)) paint();
 }
-export default { render, onEvent, destroy() { root = null; } };
+export default { render, onEvent, destroy() { root = null; clearInterval(notifyTimer); } };

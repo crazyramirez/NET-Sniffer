@@ -14,7 +14,7 @@ from typing import Callable
 import httpx
 
 from . import __app_name__, i18n
-from .config import PACKAGE_DIR
+from .config import IS_WINDOWS, PACKAGE_DIR
 from .db import Database
 from .hub import Hub
 
@@ -72,6 +72,11 @@ class Notifier:
         except Exception as exc:  # noqa: BLE001
             log.debug("notification authorisation check failed: %s", exc)
             return None
+
+    async def blocked(self) -> bool:
+        """Notifications for this app are switched off in Windows, which then drops every alert without telling
+        anyone. On macOS the permissions sheet already covers it."""
+        return IS_WINDOWS and await self.authorised() is False
 
     async def request_authorisation(self) -> bool:
         if not self.desktop_enabled:
