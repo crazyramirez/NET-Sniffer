@@ -118,12 +118,11 @@ python -m pytest -q
 
 `release.ps1` does the following:
 1. Bumps the version and runs the tests.
-2. Builds the Windows installer.
-3. Pushes the tag and publishes the GitHub release.
+2. Pushes the tag and publishes the GitHub release.
 
 Publishing the release triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which:
-- builds the macOS `.dmg` (arm64/x64), plus the Linux `.deb` and standalone binaries (x64/arm64)
-- attaches them to the same release
+- builds the Windows installer (x64) and the macOS `.dmg` (arm64/x64), plus the Linux `.deb` and standalone binaries (x64/arm64)
+- attaches them to that release
 - deletes every older release, tag and workflow run
 
 `release.ps1` then waits for that workflow and downloads every installer of the new release into `dist/`. Local builds always wipe previous artifacts first.

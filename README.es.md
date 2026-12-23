@@ -133,12 +133,11 @@ python -m pytest -q
 `release.ps1`:
 1. Sube la versión.
 2. Pasa los tests.
-3. Compila el instalador de Windows.
-4. Sube el tag y publica la release en GitHub.
+3. Sube el tag y publica la release en GitHub.
 
 Al publicarse, [`.github/workflows/release.yml`](.github/workflows/release.yml):
-1. Compila el `.dmg` de macOS (arm64/x64), y el `.deb` y los binarios de Linux (x64/arm64).
-2. Los añade a la misma release.
+1. Compila el instalador de Windows (x64), el `.dmg` de macOS (arm64/x64), y el `.deb` y los binarios de Linux (x64/arm64).
+2. Los añade a esa release.
 3. Borra todas las releases, tags y ejecuciones anteriores.
 
 Después, `release.ps1` espera a que termine ese workflow y descarga en `dist/` todos los instaladores de la nueva release. Las compilaciones locales siempre eliminan antes los artefactos previos.

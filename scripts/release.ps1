@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-  Publish a new NET Sniffer version: bump version, test, build Windows locally, publish the GitHub
-  release (which triggers the macOS/Linux builds) and delete every previous version locally and on GitHub.
+  Publish a new NET Sniffer version: bump version, test, publish the GitHub release (which triggers the
+  Windows/macOS/Linux builds) and delete every previous version locally and on GitHub.
 
 .EXAMPLE
   .\scripts\release.ps1               # patch bump  1.0.0 -> 1.0.1
@@ -13,7 +13,7 @@ param(
   [string]$Version = "",
   [string]$Notes = ""
 )
-# Native tools (PyInstaller, git, gh) log progress to stderr; Windows PowerShell 5.1 would treat that as a
+# Native tools (git, gh) log progress to stderr; Windows PowerShell 5.1 would treat that as a
 # fatal error under "Stop". Failures are detected through $LASTEXITCODE instead.
 $ErrorActionPreference = "Continue"
 function Check($what) { if ($LASTEXITCODE -ne 0) { Write-Host "FAILED: $what" -ForegroundColor Red; exit 1 } }
@@ -32,7 +32,7 @@ if (git status --porcelain --untracked-files=no) { Write-Host "Uncommitted chang
 
 # ---------------------------------------------------------------- version
 $InitFile = Join-Path $Root "netsniffer\__init__.py"
-$src = Get-Content $InitFile -Raw
+$src = [System.IO.File]::ReadAllText($InitFile)  # UTF-8; Get-Content would read it as ANSI
 $cur = [regex]::Match($src, '__version__ = "(\d+)\.(\d+)\.(\d+)"')
 if (-not $cur.Success) { Write-Host "version not found" -ForegroundColor Red; exit 1 }
 if (-not $Version) {
@@ -45,16 +45,10 @@ Step "Releasing $Tag to $Repo"
 $src = $src -replace '__version__ = "[^"]+"', "__version__ = `"$Version`""
 [System.IO.File]::WriteAllText($InitFile, $src, (New-Object System.Text.UTF8Encoding $false))
 
-# ---------------------------------------------------------------- test & build
+# ---------------------------------------------------------------- test
 Step "Tests"
 & $Py -m pytest -q
 Check "tests"
-
-Step "Building Windows installer (old builds are wiped first)"
-& $Py scripts\build.py
-Check "build"
-$Exe = Join-Path $Root "dist\NETSniffer-Setup-Windows-x64.exe"
-if (-not (Test-Path $Exe)) { Write-Host "FAILED: installer not found" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- git
 Step "Commit & tag"
@@ -67,7 +61,7 @@ git push origin $Tag --force
 Check "git push tag"
 
 # ---------------------------------------------------------------- GitHub release
-Step "Publishing release (triggers macOS & Linux builds)"
+Step "Publishing release (triggers the Windows, macOS & Linux builds)"
 if (-not $Notes) {
   $prev = git tag --sort=-creatordate | Where-Object { $_ -ne $Tag } | Select-Object -First 1
   $range = if ($prev) { "$prev..$Tag" } else { $Tag }
@@ -76,11 +70,11 @@ if (-not $Notes) {
 }
 $NotesFile = New-TemporaryFile
 [System.IO.File]::WriteAllText($NotesFile, $Notes, (New-Object System.Text.UTF8Encoding $false))
-gh release create $Tag $Exe --repo $Repo --title "NET Sniffer $Version" --notes-file $NotesFile --latest
+gh release create $Tag --repo $Repo --title "NET Sniffer $Version" --notes-file $NotesFile --latest
 Check "gh release create"
 Remove-Item $NotesFile
 
-Step "Waiting for the macOS & Linux builds (GitHub Actions)"
+Step "Waiting for the Windows, macOS & Linux builds (GitHub Actions)"
 Start-Sleep 10
 $RunId = gh run list --repo $Repo --workflow release.yml --limit 1 --json databaseId -q ".[0].databaseId"
 $CiOk = $false
