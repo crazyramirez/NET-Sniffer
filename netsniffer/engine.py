@@ -32,11 +32,15 @@ IP_CACHED_KEYS = ("mdns_name", "mdns_host", "mdns_txt", "ssdp", "wsd")
 
 # Private-address rotation (iOS 18 "Rotating", Android "non-persistent", Windows random hardware addresses):
 # the same phone shows up with a new random MAC. A distinctive name shared with exactly one vanished private-MAC
-# device is enough to recognise it; a generic one ("iPhone") only if the old address disappeared moments before.
+# device is enough to recognise it; a generic one ("iPhone") only if the old address disappeared moments before,
+# not counting the time the app wasn't running: phones rotate overnight, while the computer is off.
 GENERIC_NAME = re.compile(
     r"^(iphone|ipad|ipod|apple watch|watch|macbook( air| pro)?|imac|mac|android|phone|mobile|tablet|"
     r"(galaxy|samsung|pixel|redmi|xiaomi|poco|oneplus|huawei|honor|oppo|vivo|realme|moto|motorola|nokia)\b.*)$")
 ROTATION_WEAK_WINDOW = 3600
+ROTATION_MAX_UNWATCHED = 86400
+ROTATION_OVERLAP = 180  # the old address may linger in the ARP table for a scan or two
+ROTATION_SETTLE = 600  # keep trying this long after the first sighting, then the device is its own
 ROTATION_MAX_AGE = 30 * 86400
 USER_FIELDS = ("id", "name", "trusted", "favorite", "blocked", "notes", "first_seen", "type_locked", "ports",
                "ports_scanned")
@@ -178,7 +182,7 @@ class Engine:
                     if ids.get(mac) not in existing or (existing[ids[mac]].get("extra") or {}).get("rev") != ENRICH_REV]
                 enrich = await self._enrich(enrich_ips, existing, alive, deep) if enrich_ips else {}
                 await self._phase("merge", 92)
-                summary = await self._merge(alive, enrich, existing)
+                summary = await self._merge(alive, enrich)
                 self.state.update(last=time.time(), found=len(alive), duration=round(time.time() - t0, 1))
                 if full:
                     self.state["last_full"] = time.time()
@@ -255,9 +259,23 @@ class Engine:
         self.net["net_id"] = self.net_id
         return net_id
 
+    @staticmethod
+    def _unresolved(rec: dict) -> bool:
+        """A private MAC that may still turn out to be a known device: nothing decided by us or by the user."""
+        ex = rec.get("extra") or {}
+        return bool(rec.get("randomized") and not rec.get("is_self") and ex.get("rev") == ENRICH_REV
+                    and not ex.get("settled") and not ex.get("aliases")
+                    and not any(rec.get(k) for k in ("name", "trusted", "favorite", "blocked", "notes", "type_locked")))
+
+    def _just_vanished(self, d: dict, now: float) -> bool:
+        last = d.get("last_seen") or 0
+        if now - last <= ROTATION_WEAK_WINDOW:
+            return True
+        return now - last <= ROTATION_MAX_UNWATCHED and self.db.watched(last, now) <= ROTATION_WEAK_WINDOW
+
     def _rotation_match(self, rec: dict, existing: dict, taken: set[str], net_id: str | None,
                         now: float) -> dict | None:
-        """The known device a new private MAC most likely belongs to, or None when unsure."""
+        """The known device a private MAC first seen at `now` most likely belongs to, or None when unsure."""
         names_, model = identity(rec)
         if not names_ and not model:
             return None
@@ -268,20 +286,23 @@ class Engine:
             dnet = (d.get("extra") or {}).get("net")
             if dnet and net_id and dnet != net_id or now - (d.get("last_seen") or 0) > ROTATION_MAX_AGE:
                 continue
+            if (d.get("last_seen") or 0) > now + ROTATION_OVERLAP:
+                continue  # both were on the network at once: two devices
             onames, omodel = identity(d)
             common = names_ & onames
             if any(not GENERIC_NAME.match(n) for n in common):
                 strong.append(d)
-            elif common or (model and model == omodel):
+            elif (common or (model and model == omodel)) and self._just_vanished(d, now):
                 weak.append(d)
         if len(strong) == 1:
             return strong[0]
-        if not strong and len(weak) == 1 and now - (weak[0].get("last_seen") or 0) <= ROTATION_WEAK_WINDOW:
-            return weak[0]
-        return None
+        return weak[0] if not strong and len(weak) == 1 else None
 
-    async def _merge(self, alive: dict[str, str], enrich: dict[str, dict], existing: dict) -> dict:
+    async def _merge(self, alive: dict[str, str], enrich: dict[str, dict]) -> dict:
         now = time.time()
+        # Read again, not reused from before the (slow) enrichment: whole rows are written back below, and that
+        # would undo whatever the user changed meanwhile, such as marking a device as trusted.
+        existing = {d["id"]: d for d in self.db.devices()}
         gw_ip = self.net.get("gateway")
         gw_mac = alive.get(gw_ip or "")
         gw_prefix = gw_mac[:8] if gw_mac else None
@@ -365,13 +386,21 @@ class Engine:
                        "wsd": extra.get("wsd"), "open_hint": extra.get("open_hint")}
                 rec["type"], guess = classify(ctx, gw_prefix)
                 rec["os"] = guess or rec.get("os")
-            if not old and rec["randomized"] and not rec["is_self"]:
-                cand = self._rotation_match(rec, existing, taken | seen, net_id, now)
+            if self._unresolved(rec):
+                # also for devices already listed: a phone often shows up before it tells its name
+                cand = self._rotation_match(rec, existing, taken | seen, net_id, rec["first_seen"])
                 if cand:
-                    rec, old = self._absorb(cand, rec), cand
+                    if old:
+                        self.db.reassign_device(did, cand["id"])
+                        self.db.delete_device(did)
+                        seen.add(did)
+                    rec, old = self._absorb(cand, rec), {**cand, **({"online": old["online"], "ip": old["ip"]}
+                                                                    if old else {})}
                     did = cand["id"]
                     rotated.append((rec, cand.get("mac") or did))
                     log.info("private MAC rotation: %s is now %s", cand.get("mac"), mac)
+                elif any(identity(rec)) and now - rec["first_seen"] > ROTATION_SETTLE:
+                    extra["settled"] = True
             seen.add(did)
             self.db.upsert_device(rec)
             if not old:

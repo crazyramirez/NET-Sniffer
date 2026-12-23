@@ -73,8 +73,9 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\NETSniffer.exe"; Description: "{cm:LaunchProgram,NET Sniffer}"; Flags: nowait postinstall skipifsilent
-; silent self-update: start the new version again
-Filename: "{app}\NETSniffer.exe"; Parameters: "--updated"; Flags: nowait; Check: IsRelaunch
+; silent self-update: start the new version again (1 = with its window, 2 = in the system tray)
+Filename: "{app}\NETSniffer.exe"; Parameters: "--updated"; Flags: nowait; Check: IsRelaunch('1')
+Filename: "{app}\NETSniffer.exe"; Parameters: "--updated --background"; Flags: nowait; Check: IsRelaunch('2')
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM NETSniffer.exe"; Flags: runhidden; RunOnceId: "KillApp"
@@ -83,16 +84,17 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM NETSniffer.exe"; Flags: r
 Type: filesandordirs; Name: "{app}"
 
 [Code]
-function IsRelaunch: Boolean;
+function IsRelaunch(Mode: String): Boolean;
 begin
-  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+  Result := ExpandConstant('{param:RELAUNCH|0}') = Mode;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
 begin
-  // make sure the running app (possibly hidden in the tray) is closed before files are replaced
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM NETSniffer.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  // make sure the running app (possibly hidden in the tray) is closed before files are replaced. Never with /T:
+  // in a self-update this installer is a child of the app, so killing the whole tree would kill the update too
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM NETSniffer.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Result := '';
 end;

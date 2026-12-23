@@ -237,6 +237,16 @@ class Database:
     def samples(self, since: float) -> list[dict]:
         return [dict(r) for r in self.q("SELECT * FROM samples WHERE ts>=? ORDER BY ts", (since,))]
 
+    def watched(self, since: float, until: float, max_gap: float = 300) -> float:
+        """Seconds between two moments in which the app was actually running (the monitor samples constantly)."""
+        total, prev = 0.0, since
+        stamps = [r["ts"] for r in self.q("SELECT ts FROM samples WHERE ts>? AND ts<? ORDER BY ts", (since, until))]
+        for ts in [*stamps, until]:
+            if ts - prev <= max_gap:
+                total += ts - prev
+            prev = ts
+        return total
+
     def prune(self, keep_days: int = 30) -> None:
         cutoff = time.time() - keep_days * 86400
         self.x("DELETE FROM samples WHERE ts<?", (cutoff,))

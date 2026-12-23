@@ -52,6 +52,9 @@ def run_desktop(args: argparse.Namespace) -> int:
         logging.info("another instance is running; asked it to show its window")
         return 0
     ctx = Context(headless=False)
+    if ctx.updater.install_pending(background=args.background):
+        lock.close()
+        return 0
     app = create_app(ctx)
     port = args.port or free_port()
     ctx.port = port

@@ -51,6 +51,7 @@ class Notifier:
         self.db, self.hub = db, hub
         self.desktop_enabled = desktop
         self._desktop = None
+        self._jobs: set[asyncio.Future] = set()  # keeps deliveries in progress from being garbage collected
         self.on_click: Callable[[], None] | None = None
 
     def _client(self):
@@ -150,7 +151,10 @@ class Notifier:
             tasks.append(self._send_desktop(title, body, bool(s.get("notify_sound", True))))
         if push:
             tasks.append(self._send_push(s, title, body, severity))
-        asyncio.get_running_loop().create_task(asyncio.gather(*tasks, return_exceptions=True))
+        # gather() already schedules them; create_task() rejects its result, which used to abort the caller
+        job = asyncio.gather(*tasks, return_exceptions=True)
+        self._jobs.add(job)
+        job.add_done_callback(self._jobs.discard)
 
     async def hint_background(self) -> None:
         """One-time hint when the window is closed while monitoring continues in the tray."""

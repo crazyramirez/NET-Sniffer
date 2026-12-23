@@ -1,5 +1,6 @@
 """Device identity: MAC aliases, private-MAC rotation and manual merge."""
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -29,6 +30,7 @@ def test_id_map_resolves_aliases():
 
 def match(rec, *known, taken=()):
     eng = Engine.__new__(Engine)
+    eng.db = SimpleNamespace(watched=lambda since, until: until - since)  # the app never stopped running
     return eng._rotation_match(rec, {d["id"]: d for d in known}, set(taken), NET, NOW)
 
 

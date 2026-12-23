@@ -1,6 +1,7 @@
 """Self-update from GitHub Releases. Only the latest release exists; previous versions are removed locally.
 
 Windows: downloads the new installer and runs it silently (per-user install, no admin) → app relaunches.
+         Applied on exit or, if the computer was shut down before that could happen, at the next launch.
 macOS:   downloads the .dmg, copies the new NETSniffer.app over the current one.
 Linux:   replaces the single binary in place, or installs the .deb (pkexec) for system-wide installs.
 """
@@ -83,6 +84,7 @@ class Updater:
                             "can_apply": FROZEN, "repo": REPO, "checked": None}
         self._asset: dict | None = None
         self._download: Path | None = None
+        self._downloaded: str | None = None  # version of `_download`
         self.shutdown: Callable[[], None] | None = None
         self.headless = False
 
@@ -117,6 +119,10 @@ class Updater:
     async def download(self) -> bool:
         if not (FROZEN and self._asset and self.state["available"]):
             return False
+        if self._download and self._download.exists() and self._downloaded == self.state["latest"]:
+            self.state.update(status="ready", progress=1)  # periodic check: this version is already here
+            await self._emit()
+            return True
         shutil.rmtree(WORK, ignore_errors=True)
         WORK.mkdir(parents=True, exist_ok=True)
         dest = WORK / self._asset["name"]
@@ -143,7 +149,9 @@ class Updater:
             digest = (self._asset.get("digest") or "").removeprefix("sha256:")
             if digest and digest.lower() != h.hexdigest():
                 raise ValueError("checksum_mismatch")
-            self._download = dest
+            self._download, self._downloaded = dest, self.state["latest"]
+            self.db.set_settings({"update_pending": {"version": self._downloaded, "file": str(dest),
+                                                     "sha256": h.hexdigest()}})
             self.state.update(status="ready", progress=1)
             await self._emit()
             return True
@@ -154,15 +162,16 @@ class Updater:
             return False
 
     # ------------------------------------------------------------------ install
-    def install(self, relaunch: bool) -> bool:
+    def install(self, relaunch: bool, background: bool = False) -> bool:
         """Install the downloaded package. Returns True when the app must now exit."""
         if not (FROZEN and self._download and self._download.exists()):
             return False
+        self.db.set_settings({"update_pending": None})  # one attempt per download: never loop on a bad installer
         try:
             if IS_WINDOWS:
                 # the installer closes the running app, replaces the files and (optionally) restarts it
                 subprocess.Popen([str(self._download), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART",
-                                  "/CLOSEAPPLICATIONS", f"/RELAUNCH={1 if relaunch else 0}"],
+                                  "/CLOSEAPPLICATIONS", f"/RELAUNCH={(2 if background else 1) if relaunch else 0}"],
                                  close_fds=True, creationflags=0x00000008 | 0x00000200)
             elif IS_MAC:
                 self._install_mac()
@@ -223,6 +232,24 @@ class Updater:
         if self.shutdown:
             asyncio.get_running_loop().call_later(0.8, self.shutdown)
         return True
+
+    def install_pending(self, background: bool) -> bool:
+        """At launch, finish the update downloaded in the previous session. True when the app must now exit.
+
+        Windows kills the tray app at shutdown, so install_on_exit() may never get to run."""
+        p = self.db.get_setting("update_pending")
+        if not (FROZEN and IS_WINDOWS and isinstance(p, dict) and self.db.get_setting("auto_update", True)):
+            return False
+        try:
+            if parse_version(p["version"]) <= parse_version(__version__):
+                return False
+            if hashlib.sha256(Path(p["file"]).read_bytes()).hexdigest() != p["sha256"]:
+                return False
+        except (KeyError, OSError):
+            return False
+        self._download = Path(p["file"])
+        log.info("installing %s, downloaded in the previous session", p["version"])
+        return self.install(relaunch=True, background=background)
 
     def install_on_exit(self) -> None:
         if self.state.get("status") == "ready":
